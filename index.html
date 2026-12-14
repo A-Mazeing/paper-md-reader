@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Paper MD Reader</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: #222; height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: #2b3a4a; color: #fff; }
+  header b { margin-right: 8px; }
+  header .info { margin-left: auto; font-size: 12px; opacity: .8; }
+  button { font: inherit; padding: 3px 10px; cursor: pointer; }
+  #app { flex: 1; display: flex; min-height: 0; }
+  #side { width: 320px; display: flex; flex-direction: column; border-right: 1px solid #ccc; background: #f6f7f9; }
+  #side.hidden { display: none; }
+  #q { margin: 8px; padding: 6px; font: inherit; }
+  #list { overflow: auto; flex: 1; padding: 0 4px 8px; }
+  #list h4 { margin: 10px 6px 4px; font-size: 12px; text-transform: uppercase; color: #667; }
+  .item { padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+  .item:hover { background: #e3e8ef; }
+  .item .t { font-weight: 600; word-break: break-word; }
+  .item .f, .item .s { font-size: 11px; color: #667; word-break: break-all; }
+  .item .s { color: #444; }
+  #panes { flex: 1; display: flex; min-width: 0; }
+  .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid #ccc; }
+  .pane.active > .ph { background: #cfe0f5; }
+  .ph { display: flex; gap: 6px; align-items: center; padding: 3px 8px; background: #e8ebef; font-size: 12px; }
+  .ph span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph button { padding: 0 6px; }
+  .pb { flex: 1; overflow: auto; min-height: 0; }
+  .pb iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .md { padding: 12px 20px; max-width: 980px; }
+  .md table { border-collapse: collapse; font-size: 13px; }
+  .md td, .md th { border: 1px solid #ccc; padding: 3px 6px; vertical-align: top; }
+  .md a[href*=".pdf"] { background: #eef4ff; }
+  .empty { padding: 20px; color: #778; }
+  #gate { position: fixed; inset: 0; background: #2b3a4a; display: flex; align-items: center; justify-content: center; z-index: 9; }
+  #gate form { background: #fff; padding: 24px; border-radius: 8px; display: flex; flex-direction: column; gap: 10px; }
+  #gate input { font: inherit; padding: 6px; }
+</style>
+</head>
+<body>
+<div id="gate"><form>
+  <label for="pw">Passwort</label>
+  <input id="pw" type="password" autofocus>
+  <button>Öffnen</button>
+  <span id="pwerr" style="color:#b00"></span>
+</form></div>
+
+<header>
+  <b>Paper MD Reader</b>
+  <button id="open">Ordner öffnen</button>
+  <button id="reconnect" hidden></button>
+  <button id="toggle">Liste ein/aus</button>
+  <button id="add">+ Spalte</button>
+  <span class="info" id="info">Ordner wählen, der Notizen und PDFs enthält (z. B. 1_Theoretische_Fundierung)</span>
+</header>
+<div id="app">
+  <div id="side">
+    <input id="q" type="search" placeholder="Suchen: Titel, Autor, Text der ersten Seiten, Dateiname">
+    <div id="list"></div>
+  </div>
+  <div id="panes"></div>
+</div>
+
+<script type="module">
+import { marked } from 'https://cdn.jsdelivr.net/npm/marked@15.0.7/lib/marked.esm.js';
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+
+// --- Passwortsperre ---
+// shortcut: reine Client-Sperre, der Code ist öffentlich; schützt keine Daten (die liegen nur lokal).
+const PW_HASH = 'e52afdfd336acd47242333f844801ae71ca911bc99c68dfef6e8e59504d99d9b';
+const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const gate = document.getElementById('gate');
+if (localStorage.pw === PW_HASH) gate.remove();
+gate.querySelector('form')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (await sha(document.getElementById('pw').value) === PW_HASH) { localStorage.pw = PW_HASH; gate.remove(); }
+  else document.getElementById('pwerr').textContent = 'Falsch';
+});
+
+// --- Kleiner IndexedDB-Speicher für den Ordner-Zugriff ---
+const kv = (mode, fn) => new Promise((res, rej) => {
+  const r = indexedDB.open('paperreader', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onerror = () => rej(r.error);
+  r.onsuccess = () => {
+    const tx = r.result.transaction('kv', mode), q = fn(tx.objectStore('kv'));
+    tx.oncomplete = () => res(q.result); tx.onerror = () => rej(tx.error);
+  };
+});
+
+let files = [], summary = '';  // files: {path, name, type, handle, meta?}
+const urls = new Map();  // path -> blob URL
+const $ = id => document.getElementById(id);
+
+// --- Ordner laden ---
+async function walk(dir, prefix, out) {
+  for await (const [name, h] of dir.entries()) {
+    if (name.startsWith('.')) continue;
+    if (h.kind === 'directory') await walk(h, prefix + name + '/', out);
+    else if (/\.(md|pdf)$/i.test(name)) out.push({ path: prefix + name, name, type: name.toLowerCase().endsWith('.pdf') ? 'pdf' : 'md', handle: h });
+  }
+}
+async function useDir(dir) {
+  $('info').textContent = 'Lese Ordner …';
+  const out = [];
+  await walk(dir, '', out);
+  out.sort((a, b) => a.path.localeCompare(b.path, 'de'));
+  files = out;
+  urls.forEach(URL.revokeObjectURL); urls.clear();
+  summary = $('info').textContent = `${dir.name}: ${files.filter(f => f.type === 'md').length} Notizen, ${files.filter(f => f.type === 'pdf').length} PDFs`;
+  $('reconnect').hidden = true;
+  renderList();
+  indexPdfs();
+}
+$('open').onclick = async () => {
+  if (!window.showDirectoryPicker) return alert('Bitte Chrome oder Edge verwenden (Ordnerzugriff wird sonst nicht unterstützt).');
+  const dir = await showDirectoryPicker();
+  await kv('readwrite', s => s.put(dir, 'dir'));
+  useDir(dir);
+};
+kv('readonly', s => s.get('dir')).then(dir => {
+  if (!dir) return;
+  const b = $('reconnect');
+  b.hidden = false; b.textContent = `Wieder öffnen: ${dir.name}`;
+  b.onclick = async () => { if (await dir.requestPermission({ mode: 'read' }) === 'granted') useDir(dir); };
+});
+
+// --- PDF-Index: Metadaten + Text der ersten 2 Seiten, im localStorage zwischengespeichert ---
+async function indexPdfs() {
+  let pdfjs;
+  const todo = files.filter(f => f.type === 'pdf');
+  for (const [i, f] of todo.entries()) {
+    try {
+      const file = await f.handle.getFile();
+      const key = 'idx|' + f.path + '|' + file.size + '|' + file.lastModified;
+      let meta = JSON.parse(localStorage[key] || 'null');
+      if (!meta) {
+        $('info').textContent = `Indexiere PDFs ${i + 1}/${todo.length} …`;
+        if (!pdfjs) { pdfjs = await import(PDFJS + 'pdf.min.mjs'); pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs'; }
+        const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+        const info = (await doc.getMetadata().catch(() => ({}))).info || {};
+        let text = '';
+        for (let p = 1; p <= Math.min(2, doc.numPages); p++)
+          text += (await (await doc.getPage(p)).getTextContent()).items.map(it => it.str).join(' ') + ' ';
+        meta = { title: (info.Title || '').trim(), author: (info.Author || '').trim(), text: text.replace(/\s+/g, ' ').trim().slice(0, 3000), pages: doc.numPages };
+        doc.destroy();
+        try { localStorage[key] = JSON.stringify(meta); } catch { /* Speicher voll: nur ohne Cache weiter */ }
+      }
+      f.meta = meta;
+    } catch (e) { f.meta = { title: '', author: '', text: '', err: String(e) }; }
+    if (i % 5 === 4 || i === todo.length - 1) renderList();
+  }
+  $('info').textContent = summary;
+}
+
+// --- Seitenleiste ---
+const norm = s => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function label(f) {
+  if (f.type === 'md') return f.name.replace(/\.md$/i, '');
+  const m = f.meta;
+  if (m?.title && m.title.length > 4 && !/^(microsoft word|untitled|\S+\.(docx?|pdf))/i.test(m.title)) return m.title;
+  return m?.text ? m.text.slice(0, 90) : f.name;
+}
+function renderList() {
+  const terms = norm($('q').value).split(/\s+/).filter(Boolean);
+  const html = { md: '', pdf: '' };
+  for (const f of files) {
+    const hay = norm([f.path, f.meta?.title, f.meta?.author, f.meta?.text].join(' '));
+    if (!terms.every(t => hay.includes(t))) continue;
+    let snip = '';
+    if (terms.length && f.meta?.text) {
+      const t = norm(f.meta.text), at = t.indexOf(terms[0]);
+      if (at >= 0) snip = '…' + f.meta.text.slice(Math.max(0, at - 40), at + 80) + '…';
+    }
+    html[f.type] += `<div class="item" data-path="${esc(f.path)}" title="${esc(f.path)}"><div class="t">${esc(label(f))}</div>`
+      + (f.meta?.author ? `<div class="f">${esc(f.meta.author)}</div>` : '')
+      + `<div class="f">${esc(f.path)}</div>` + (snip ? `<div class="s">${esc(snip)}</div>` : '') + '</div>';
+  }
+  $('list').innerHTML = `<h4>Notizen (MD)</h4>${html.md || '<div class="empty">–</div>'}<h4>Papers (PDF)</h4>${html.pdf || '<div class="empty">–</div>'}`;
+}
+$('q').oninput = renderList;
+$('list').onclick = e => { const it = e.target.closest('.item'); if (it) open(active, it.dataset.path); };
+$('toggle').onclick = () => $('side').classList.toggle('hidden');
+
+// --- Spalten ---
+const panes = [];
+let active;
+function addPane() {
+  const el = document.createElement('div');
+  el.className = 'pane';
+  el.innerHTML = '<div class="ph"><span>leer – links eine Datei wählen</span><button title="Seitenzahl wählen" class="pg" hidden>Seite</button><button title="Spalte schließen" class="x">×</button></div><div class="pb"><div class="empty">Klick auf eine Datei links öffnet sie in der markierten Spalte. Links zu PDFs in Notizen öffnen sich in der Spalte daneben (Strg+Klick: neue Spalte).</div></div>';
+  const pane = { el };
+  el.addEventListener('mousedown', () => setActive(pane));
+  el.querySelector('.x').onclick = e => {
+    e.stopPropagation();
+    if (panes.length === 1) return;
+    panes.splice(panes.indexOf(pane), 1); el.remove();
+    if (active === pane) setActive(panes[0]);
+  };
+  el.querySelector('.pg').onclick = () => { const p = prompt('Seite:', pane.page || 1); if (p) open(pane, pane.path, +p); };
+  el.querySelector('.pb').addEventListener('click', e => onLink(e, pane));
+  $('panes').append(el); panes.push(pane); setActive(pane);
+  return pane;
+}
+function setActive(p) { panes.forEach(x => x.el.classList.toggle('active', x === p)); active = p; }
+$('add').onclick = addPane;
+
+// Pfad relativ zur Notiz auflösen; wenn nicht gefunden, Datei gleichen Namens irgendwo im Ordner.
+function resolve(fromPath, href) {
+  const parts = fromPath.split('/').slice(0, -1);
+  for (const seg of decodeURIComponent(href).split('/')) {
+    if (seg === '..') parts.pop(); else if (seg && seg !== '.') parts.push(seg);
+  }
+  const p = parts.join('/');
+  return files.find(f => f.path === p) || files.find(f => f.name === p.split('/').pop());
+}
+
+function onLink(e, pane) {
+  const a = e.target.closest('a');
+  if (!a || !pane.path) return;
+  const href = a.getAttribute('href') || '';
+  if (/^(https?:|mailto:|#)/i.test(href)) { if (!href.startsWith('#')) a.target = '_blank'; return; }
+  e.preventDefault();
+  const [file, hash] = href.split('#');
+  const f = resolve(pane.path, file);
+  if (!f) return alert('Nicht gefunden: ' + decodeURIComponent(file));
+  const page = +(hash || '').match(/page=(\d+)/)?.[1] || undefined;
+  if (f.type === 'md') return open(pane, f.path);
+  let target = panes[(panes.indexOf(pane) + 1) % panes.length];
+  if (e.ctrlKey || e.metaKey || target === pane) target = addPane();
+  open(target, f.path, page);
+}
+
+async function open(pane, path, page) {
+  const f = files.find(x => x.path === path);
+  if (!f) return;
+  pane.path = path; pane.page = page;
+  const ph = pane.el.querySelector('.ph span'), body = pane.el.querySelector('.pb');
+  ph.textContent = f.path + (page ? `  ·  S. ${page}` : '');
+  ph.title = f.path;
+  pane.el.querySelector('.pg').hidden = f.type !== 'pdf';
+  if (f.type === 'pdf') {
+    if (!urls.has(path)) urls.set(path, URL.createObjectURL(await f.handle.getFile()));
+    // neues iframe statt Hash-Wechsel, damit der PDF-Viewer zuverlässig auf die Seite springt
+    body.innerHTML = '';
+    const fr = document.createElement('iframe');
+    fr.src = urls.get(path) + (page ? '#page=' + page : '');
+    body.append(fr);
+  } else {
+    const src = await (await f.handle.getFile()).text();
+    // Obsidian-Markierung ==text== als <mark>
+    body.innerHTML = '<div class="md">' + marked.parse(src.replace(/==([^\n]+?)==/g, '<mark>$1</mark>')) + '</div>';
+    body.scrollTop = 0;
+  }
+}
+
+addPane(); addPane(); setActive(panes[0]);
+renderList();
+</script>
+</body>
+</html>
