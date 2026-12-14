@@ -25,6 +25,7 @@
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font: 14px/1.5 "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
   button { font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--surface); border-radius: 7px; padding: 5px 11px; display: inline-flex; white-space: nowrap; align-items: center; gap: 6px; }
   button:hover { background: var(--soft); border-color: var(--line-strong); }
@@ -79,6 +80,7 @@
   .ph .sub { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ph .target { font-size: 11px; color: var(--accent); background: var(--accent-soft); padding: 1px 7px; border-radius: 999px; display: none; white-space: nowrap; }
   .pane.active .target { display: inline; }
+  .two .pane.active .target { display: none; }
   .pg { font-size: 12px; padding: 2px 9px; border-radius: 999px; }
   .pb { flex: 1; overflow: auto; min-height: 0; }
   .pb iframe { width: 100%; height: 100%; border: 0; display: block; }
@@ -157,8 +159,10 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
 
 <header>
   <div class="brand"><svg><use href="#i-book"/></svg>Paper MD Reader</div>
-  <button id="open" class="primary"><svg><use href="#i-folder"/></svg>Ordner öffnen</button>
-  <button id="reconnect" hidden><svg><use href="#i-refresh"/></svg><span></span></button>
+  <button id="open0" class="primary" title="Ordner für die linke Seite wählen (z. B. Notizen)"><svg><use href="#i-folder"/></svg>Links: <span>Ordner wählen</span></button>
+  <button id="open1" title="Optional: zweiter Ordner für die rechte Seite (z. B. Papers)"><svg><use href="#i-folder"/></svg>Rechts: <span>optional</span></button>
+  <button id="close1" class="icon" title="Rechten Ordner schließen" hidden><svg><use href="#i-x"/></svg></button>
+  <button id="reconnect" hidden title="Zuletzt benutzte Ordner wieder öffnen"><svg><use href="#i-refresh"/></svg><span></span></button>
   <button id="toggle" title="Liste ein-/ausblenden"><svg><use href="#i-side"/></svg>Liste</button>
   <button id="add" title="Weitere Spalte zum Vergleichen"><svg><use href="#i-plus"/></svg>Spalte</button>
   <button id="theme" title="Hell / Dunkel umschalten"></button>
@@ -240,46 +244,75 @@ async function walk(dir, prefix, out) {
     else if (/\.(md|pdf)$/i.test(name)) out.push({ path: prefix + name, name, type: name.toLowerCase().endsWith('.pdf') ? 'pdf' : 'md', handle: h });
   }
 }
-async function useDir(dir) {
+// Zwei Ordner-Plätze: 0 = links, 1 = rechts. Interner Pfad "Platz/relativer Pfad", damit gleiche Namen nicht kollidieren.
+const roots = [null, null], saved = [null, null], SIDE = ['Links', 'Rechts'];
+async function useDir(slot, dir) {
   $('info').textContent = 'Lese Ordner …';
   const out = [];
   await walk(dir, '', out);
-  out.sort((a, b) => a.path.localeCompare(b.path, 'de'));
-  files = out;
-  urls.forEach(URL.revokeObjectURL); urls.clear(); fullTexts.clear();
   $('info').textContent = 'Lese Notizen …';
-  for (const f of files) if (f.type === 'md') f.text = await (await f.handle.getFile()).text();
+  for (const f of out) {
+    f.rel = f.path; f.path = slot + '/' + f.rel; f.root = slot;
+    if (f.type === 'md') f.text = await (await f.handle.getFile()).text();
+  }
+  out.sort((a, b) => a.rel.localeCompare(b.rel, 'de'));
+  roots[slot] = { name: dir.name, files: out };
+  rebuild();
+}
+function rebuild() {
+  files = roots.flatMap(r => r?.files || []);
+  urls.forEach(URL.revokeObjectURL); urls.clear(); fullTexts.clear();
   buildRefs();
   const n = t => files.filter(f => f.type === t).length;
-  summary = $('info').textContent = `${dir.name} · ${n('md')} Notizen · ${n('pdf')} PDFs`;
+  summary = $('info').textContent = roots.map((r, i) => r && `${SIDE[i]}: ${r.name}`).filter(Boolean).join(' · ') + ` · ${n('md')} Notizen · ${n('pdf')} PDFs`;
   $('c-md').textContent = n('md'); $('c-pdf').textContent = n('pdf');
   $('c-un').textContent = files.filter(f => f.type === 'pdf' && !f.refs.length).length;
-  $('reconnect').hidden = true;
+  $('open0').querySelector('span').textContent = roots[0]?.name || 'Ordner wählen';
+  $('open1').querySelector('span').textContent = roots[1]?.name || 'optional';
+  $('close1').hidden = !roots[1];
+  document.body.classList.toggle('two', !!(roots[0] && roots[1]));
+  if (roots[0] && roots[1] && panes.length < 2) addPane();
+  updReconnect();
   renderList();
   indexPdfs();
 }
-$('open').onclick = async () => {
+async function pick(slot) {
   if (!window.showDirectoryPicker) return alert('Bitte Chrome oder Edge verwenden (Ordnerzugriff wird sonst nicht unterstützt).');
-  const dir = await showDirectoryPicker();
-  await kv('readwrite', s => s.put(dir, 'dir'));
-  useDir(dir);
-};
-kv('readonly', s => s.get('dir')).then(dir => {
+  const dir = await showDirectoryPicker({ id: 'slot' + slot }).catch(() => null);
   if (!dir) return;
-  const b = $('reconnect');
-  b.hidden = false; b.querySelector('span').textContent = dir.name;
-  b.title = 'Zuletzt benutzten Ordner wieder öffnen';
-  b.onclick = async () => { if (await dir.requestPermission({ mode: 'read' }) === 'granted') useDir(dir); };
-});
+  saved[slot] = dir;
+  await kv('readwrite', s => s.put(dir, 'dir' + slot));
+  useDir(slot, dir);
+}
+$('open0').onclick = () => pick(0);
+$('open1').onclick = () => pick(1);
+$('close1').onclick = async () => { roots[1] = saved[1] = null; await kv('readwrite', s => s.delete('dir1')); rebuild(); };
+function updReconnect() {
+  const todo = saved.map((d, i) => d && !roots[i] ? d.name : null).filter(Boolean);
+  $('reconnect').hidden = !todo.length;
+  $('reconnect').querySelector('span').textContent = todo.join(' + ');
+}
+$('reconnect').onclick = async () => {
+  for (const i of [0, 1]) if (saved[i] && !roots[i])
+    try { if (await saved[i].requestPermission({ mode: 'read' }) === 'granted') await useDir(i, saved[i]); } catch { /* zweite Abfrage braucht evtl. einen weiteren Klick */ }
+  updReconnect();
+};
+(async () => {
+  saved[0] = await kv('readonly', s => s.get('dir0')) ?? await kv('readonly', s => s.get('dir')); // 'dir' = Speicherplatz der alten Version
+  saved[1] = await kv('readonly', s => s.get('dir1'));
+  updReconnect();
+})();
 
 // --- PDF-Index: Metadaten + Text der ersten 2 Seiten, im localStorage zwischengespeichert ---
+let indexRun = 0;
 async function indexPdfs() {
-  const todo = files.filter(f => f.type === 'pdf');
+  const run = ++indexRun, todo = files.filter(f => f.type === 'pdf');
   for (const [i, f] of todo.entries()) {
+    if (run !== indexRun) return; // neuer Ordner geladen: dieser Lauf ist überholt
     $('progress').style.width = (100 * (i + 1) / todo.length) + '%';
     try {
       const file = await f.handle.getFile();
-      const key = 'idx|' + f.path + '|' + file.size + '|' + file.lastModified;
+      const key = 'idx|' + f.rel + '|' + file.size + '|' + file.lastModified;
       let meta = JSON.parse(localStorage[key] || 'null');
       if (!meta) {
         $('info').textContent = `Indexiere PDFs ${i + 1} / ${todo.length} …`;
@@ -314,15 +347,15 @@ function label(f) {
 function renderList() {
   const raw = $('q').value.trim().split(/\s+/).filter(Boolean), terms = raw.map(norm);
   const open = new Set(panes.map(p => p.path));
-  const html = { md: '', pdf: '' };
+  const html = {}, two = roots[0] && roots[1];
   if (!files.length) {
-    $('list').innerHTML = '<div class="empty">' + icon('folder') + '<b>Noch kein Ordner geöffnet</b><p>Oben auf „Ordner öffnen“ klicken und den Ordner wählen, der die Notizen und die PDFs enthält.</p></div>';
+    $('list').innerHTML = '<div class="empty">' + icon('folder') + '<b>Noch kein Ordner geöffnet</b><p>Oben auf „Links“ klicken und den Ordner mit deinen Notizen wählen. Liegen die Papers woanders, den zweiten Ordner über „Rechts“ dazunehmen.</p></div>';
     return;
   }
   for (const f of files) {
     if (filter === 'un' ? f.type !== 'pdf' || f.refs.length : filter !== 'all' && f.type !== filter) continue;
     // Notizen werden im Volltext durchsucht, PDFs über Titel, Autor und die ersten 2 Seiten
-    const hay = f.hay ??= norm([f.path, f.text, f.meta?.title, f.meta?.author, f.meta?.text].join(' '));
+    const hay = f.hay ??= norm([f.rel, f.text, f.meta?.title, f.meta?.author, f.meta?.text].join(' '));
     if (!terms.every(t => hay.includes(t))) continue;
     let snip = '';
     const body = f.text || f.meta?.text;
@@ -330,14 +363,19 @@ function renderList() {
       const at = norm(body).indexOf(terms[0]);
       if (at >= 0) snip = '…' + body.slice(Math.max(0, at - 40), at + 100).replace(/\s+/g, ' ') + '…';
     }
-    const sub = [f.meta?.author, f.path].filter(Boolean).join(' · ');
+    const sub = [f.meta?.author, f.rel].filter(Boolean).join(' · ');
     const refs = f.type !== 'pdf' ? '' : f.refs.length ? `<span class="refs" title="Anzahl Notizen, die auf dieses PDF verlinken">↩ ${noteCount(f)} Notiz${noteCount(f) > 1 ? 'en' : ''}</span>` : '<span class="refs no">nicht zitiert</span>';
-    html[f.type] += `<div class="item${open.has(f.path) ? ' open' : ''}" data-path="${esc(f.path)}" title="${esc(f.path)}"><span class="badge ${f.type}">${f.type.toUpperCase()}</span><div>`
+    html[f.root + f.type] = (html[f.root + f.type] || '') + `<div class="item${open.has(f.path) ? ' open' : ''}" data-path="${esc(f.path)}" title="${esc(roots[f.root].name + '/' + f.rel)}"><span class="badge ${f.type}">${f.type.toUpperCase()}</span><div>`
       + `<div class="t">${hl(label(f), raw)}</div><div class="f">${refs} ${esc(sub)}</div>`
       + (snip ? `<div class="s">${hl(snip, raw)}</div>` : '') + '</div></div>';
   }
-  const sec = (t, h) => filter === 'all' || filter === t || (filter === 'un' && t === 'pdf') ?`<h4>${t === 'md' ? 'Notizen' : 'Papers'}</h4>${h || '<div class="none">Keine Treffer</div>'}` : '';
-  $('list').innerHTML = sec('md', html.md) + sec('pdf', html.pdf);
+  const shown = t => filter === 'all' || filter === t || (filter === 'un' && t === 'pdf');
+  let out = '';
+  roots.forEach((r, i) => {
+    if (r) for (const t of ['md', 'pdf']) if (shown(t) && r.files.some(f => f.type === t))
+      out += `<h4>${two ? SIDE[i] + ' · ' + esc(r.name) + ' · ' : ''}${t === 'md' ? 'Notizen' : 'Papers'}</h4>${html[i + t] || '<div class="none">Keine Treffer</div>'}`;
+  });
+  $('list').innerHTML = out || '<div class="none">Keine Treffer</div>';
 }
 $('q').oninput = renderList;
 $('chips').onclick = e => {
@@ -346,7 +384,14 @@ $('chips').onclick = e => {
   $('chips').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   renderList();
 };
-$('list').onclick = e => { const it = e.target.closest('.item'); if (it) open(active, it.dataset.path, { term: $('q').value.trim().split(/\s+/)[0] }); };
+// Bei zwei Ordnern öffnet jede Datei auf der Seite ihres Ordners, sonst in der markierten Spalte
+$('list').onclick = e => {
+  const it = e.target.closest('.item'); if (!it) return;
+  const f = files.find(x => x.path === it.dataset.path);
+  const pane = !(roots[0] && roots[1]) ? active : f.root === 0 ? panes[0] : panes.at(-1);
+  setActive(pane);
+  open(pane, f.path, { term: $('q').value.trim().split(/\s+/)[0] });
+};
 $('toggle').onclick = () => $('side').classList.toggle('hidden');
 const themeLabel = () => $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? '☀ Hell' : '☾ Dunkel';
 $('theme').onclick = () => { localStorage.theme = document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; themeLabel(); };
@@ -388,13 +433,14 @@ function neighbour(pane, fresh) {
 
 // Pfad relativ zur Notiz auflösen; wenn nicht gefunden, Datei gleichen Namens irgendwo im Ordner.
 function resolve(fromPath, href) {
-  const parts = fromPath.split('/').slice(0, -1);
+  const from = files.find(f => f.path === fromPath);
+  const parts = (from?.rel ?? fromPath).split('/').slice(0, -1);
   let rel; try { rel = decodeURIComponent(href.split('#')[0]); } catch { rel = href.split('#')[0]; }
   for (const seg of rel.split('/')) {
     if (seg === '..') parts.pop(); else if (seg && seg !== '.') parts.push(seg);
   }
   const p = parts.join('/');
-  return files.find(f => f.path === p) || files.find(f => f.name === p.split('/').pop());
+  return files.find(f => f.root === from?.root && f.rel === p) || files.find(f => f.name === p.split('/').pop());
 }
 const isLocal = href => href && !/^(https?:|mailto:|#)/i.test(href);
 
@@ -416,8 +462,8 @@ async function open(pane, path, { page, term, linkTo } = {}) {
   pane.path = path; pane.page = page;
   const body = pane.el.querySelector('.pb'), pg = pane.el.querySelector('.pg'), pt = pane.el.querySelector('.pt');
   pane.el.querySelector('.title').innerHTML = `<span class="badge ${f.type}">${f.type.toUpperCase()}</span> ${esc(label(f))}`;
-  pane.el.querySelector('.sub').textContent = f.path;
-  pane.el.querySelector('.ph').title = f.path;
+  pane.el.querySelector('.sub').textContent = roots[f.root].name + '/' + f.rel;
+  pane.el.querySelector('.ph').title = roots[f.root].name + '/' + f.rel;
   pg.hidden = f.type !== 'pdf';
   pg.textContent = page ? `S. ${page}` : 'Seite …';
   pt.innerHTML = ''; pt.classList.add('none');
