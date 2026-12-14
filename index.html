@@ -6,64 +6,162 @@
 <meta name="robots" content="noindex">
 <title>Paper MD Reader</title>
 <style>
+  :root {
+    --bg: #eef0f3; --surface: #fff; --soft: #f6f7f9; --line: #e2e5ea;
+    --text: #1d2330; --muted: #6a7282; --accent: #3a63d8; --accent-soft: #e8eefc;
+    --md: #1f8a5b; --md-soft: #e3f4ec; --pdf: #c8433a; --pdf-soft: #fbe9e7;
+    --radius: 10px; --shadow: 0 1px 2px rgba(20,30,50,.06), 0 2px 8px rgba(20,30,50,.05);
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: #222; height: 100vh; display: flex; flex-direction: column; }
-  header { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: #2b3a4a; color: #fff; }
-  header b { margin-right: 8px; }
-  header .info { margin-left: auto; font-size: 12px; opacity: .8; }
-  button { font: inherit; padding: 3px 10px; cursor: pointer; }
-  #app { flex: 1; display: flex; min-height: 0; }
-  #side { width: 320px; display: flex; flex-direction: column; border-right: 1px solid #ccc; background: #f6f7f9; }
+  body { margin: 0; font: 14px/1.5 "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--surface); border-radius: 7px; padding: 5px 11px; display: inline-flex; white-space: nowrap; align-items: center; gap: 6px; }
+  button:hover { background: var(--soft); border-color: #cfd4dc; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #2f55c2; }
+  button.icon { padding: 3px 7px; border-color: transparent; background: transparent; color: var(--muted); }
+  button.icon:hover { background: var(--soft); color: var(--text); }
+  svg { width: 16px; height: 16px; flex: none; }
+
+  /* Kopfzeile */
+  header { display: flex; gap: 8px; align-items: center; padding: 8px 14px; background: var(--surface); border-bottom: 1px solid var(--line); position: relative; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; margin-right: 10px; white-space: nowrap; }
+  .brand svg { width: 22px; height: 22px; color: var(--accent); }
+  .status { margin-left: auto; font-size: 12.5px; color: var(--muted); background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #progress { position: absolute; left: 0; bottom: -1px; height: 2px; background: var(--accent); width: 0; transition: width .3s; }
+
+  #app { flex: 1; display: flex; min-height: 0; gap: 10px; padding: 10px; }
+
+  /* Seitenleiste */
+  #side { width: 320px; flex: none; display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
   #side.hidden { display: none; }
-  #q { margin: 8px; padding: 6px; font: inherit; }
-  #list { overflow: auto; flex: 1; padding: 0 4px 8px; }
-  #list h4 { margin: 10px 6px 4px; font-size: 12px; text-transform: uppercase; color: #667; }
-  .item { padding: 4px 6px; border-radius: 4px; cursor: pointer; }
-  .item:hover { background: #e3e8ef; }
-  .item .t { font-weight: 600; word-break: break-word; }
-  .item .f, .item .s { font-size: 11px; color: #667; word-break: break-all; }
-  .item .s { color: #444; }
-  #panes { flex: 1; display: flex; min-width: 0; }
-  .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid #ccc; }
-  .pane.active > .ph { background: #cfe0f5; }
-  .ph { display: flex; gap: 6px; align-items: center; padding: 3px 8px; background: #e8ebef; font-size: 12px; }
-  .ph span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ph button { padding: 0 6px; }
+  .search { position: relative; margin: 12px 12px 8px; }
+  .search svg { position: absolute; left: 10px; top: 9px; color: var(--muted); }
+  #q { width: 100%; padding: 7px 10px 7px 32px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); outline: none; }
+  #q:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px var(--accent-soft); }
+  .chips { display: flex; gap: 6px; padding: 0 12px 10px; border-bottom: 1px solid var(--line); }
+  .chips button { border-radius: 999px; padding: 2px 10px; font-size: 12.5px; }
+  .chips button.on { background: var(--text); border-color: var(--text); color: #fff; }
+  .chips small { opacity: .7; }
+  #list { overflow: auto; flex: 1; padding: 4px 8px 12px; }
+  #list h4 { position: sticky; top: 0; background: var(--surface); margin: 0; padding: 10px 6px 6px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); z-index: 1; }
+  .item { display: flex; gap: 10px; padding: 8px; border-radius: 8px; cursor: pointer; }
+  .item:hover { background: var(--soft); }
+  .item.open { background: var(--accent-soft); }
+  .item > div { min-width: 0; }
+  .item .t { font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .item .f { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .s { font-size: 12px; color: #444b58; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .item mark { background: #fff1a8; border-radius: 2px; }
+  .badge { flex: none; font-size: 10px; font-weight: 700; letter-spacing: .03em; padding: 2px 5px; border-radius: 5px; height: fit-content; margin-top: 2px; }
+  .badge.md { color: var(--md); background: var(--md-soft); }
+  .badge.pdf { color: var(--pdf); background: var(--pdf-soft); }
+  .none { padding: 8px; color: var(--muted); font-size: 12.5px; }
+
+  /* Spalten */
+  #panes { flex: 1; display: flex; gap: 10px; min-width: 0; overflow-x: auto; }
+  .pane { flex: 1; min-width: 300px; display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; border-top: 3px solid transparent; }
+  .pane.active { border-top-color: var(--accent); }
+  .ph { display: flex; gap: 8px; align-items: center; padding: 7px 8px 7px 12px; border-bottom: 1px solid var(--line); min-height: 46px; }
+  .ph .titles { flex: 1; min-width: 0; }
+  .ph .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph .sub { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph .target { font-size: 11px; color: var(--accent); background: var(--accent-soft); padding: 1px 7px; border-radius: 999px; display: none; white-space: nowrap; }
+  .pane.active .target { display: inline; }
+  .pg { font-size: 12px; padding: 2px 9px; border-radius: 999px; }
   .pb { flex: 1; overflow: auto; min-height: 0; }
   .pb iframe { width: 100%; height: 100%; border: 0; display: block; }
-  .md { padding: 12px 20px; max-width: 980px; }
-  .md table { border-collapse: collapse; font-size: 13px; }
-  .md td, .md th { border: 1px solid #ccc; padding: 3px 6px; vertical-align: top; }
-  .md a[href*=".pdf"] { background: #eef4ff; }
-  .empty { padding: 20px; color: #778; }
-  #gate { position: fixed; inset: 0; background: #2b3a4a; display: flex; align-items: center; justify-content: center; z-index: 9; }
-  #gate form { background: #fff; padding: 24px; border-radius: 8px; display: flex; flex-direction: column; gap: 10px; }
-  #gate input { font: inherit; padding: 6px; }
+  .empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--muted); padding: 24px; gap: 6px; }
+  .empty svg { width: 40px; height: 40px; opacity: .45; margin-bottom: 6px; }
+  .empty b { color: var(--text); }
+  .empty p { margin: 0; max-width: 300px; font-size: 13px; }
+
+  /* Lesetypografie für Notizen */
+  .note { padding: 22px 30px 60px; max-width: 860px; margin: 0 auto; line-height: 1.65; }
+  .note h1, .note h2, .note h3 { line-height: 1.3; }
+  .note h2 { font-size: 1.45em; margin: 1.2em 0 .6em; padding-bottom: .3em; border-bottom: 1px solid var(--line); }
+  .note h3 { font-size: 1.12em; margin: 2em 0 .5em; color: #24345e; }
+  .note p, .note li { margin: .45em 0; }
+  .note ul, .note ol { padding-left: 1.4em; }
+  .note a { color: var(--accent); text-decoration: none; border-bottom: 1px solid #c5d3f6; }
+  .note a:hover { border-bottom-color: var(--accent); }
+  .note a[href*=".pdf"] { border: 0; background: var(--pdf-soft); color: var(--pdf); padding: 0 5px; border-radius: 4px; white-space: nowrap; font-size: .93em; }
+  .note a[href*=".pdf"]::before { content: "PDF "; font-size: .75em; font-weight: 700; }
+  .note a[href*=".pdf"]:hover { background: #f6d5d1; }
+  .note mark { background: #fff4b8; padding: 0 2px; border-radius: 3px; }
+  .note strong { color: #10162a; }
+  .note code { background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: .9em; }
+  .note blockquote { margin: 1em 0; padding: .2em 1em; border-left: 3px solid var(--line); color: var(--muted); }
+  .note .tw { overflow-x: auto; margin: 1em 0; border: 1px solid var(--line); border-radius: 8px; }
+  .note table { border-collapse: collapse; font-size: 13px; line-height: 1.45; min-width: 100%; }
+  .note th { background: var(--soft); text-align: left; font-weight: 600; }
+  .note td, .note th { border-bottom: 1px solid var(--line); padding: 6px 9px; vertical-align: top; }
+  .note tr:nth-child(even) td { background: #fafbfc; }
+
+  /* Schreibhilfen */
+  .ph { flex-wrap: wrap; }
+  .pt { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; width: 100%; }
+  .pt:empty, .pt.none { display: none; }
+  .pt select, .pt button { font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); max-width: 100%; }
+  .warn { font-size: 12px; color: var(--pdf); background: var(--pdf-soft); padding: 1px 8px; border-radius: 999px; cursor: pointer; }
+  .refs { font-size: 11px; color: var(--md); background: var(--md-soft); padding: 0 6px; border-radius: 999px; white-space: nowrap; }
+  .refs.no { color: var(--muted); background: var(--soft); }
+  .note a.bad { background: var(--pdf); color: #fff !important; text-decoration: line-through; }
+  .note .flash, .note mark.hit { outline: 3px solid #f5b400; outline-offset: 2px; border-radius: 3px; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1d2330; color: #fff; padding: 10px 16px; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.25); max-width: min(640px, 90vw); font-size: 13.5px; z-index: 8; display: none; }
+  #toast.on { display: block; }
+
+  /* Passwort */
+  #gate { position: fixed; inset: 0; background: linear-gradient(135deg, #dfe6f5, #eef0f3); display: flex; align-items: center; justify-content: center; z-index: 9; }
+  #gate form { background: #fff; padding: 30px 32px; border-radius: 14px; box-shadow: 0 10px 40px rgba(20,30,60,.12); display: flex; flex-direction: column; gap: 12px; width: 320px; }
+  #gate .brand { justify-content: center; font-size: 17px; margin: 0 0 6px; }
+  #gate input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; outline: none; }
+  #gate input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  #gate button { justify-content: center; padding: 8px; }
+  #pwerr { color: var(--pdf); font-size: 13px; min-height: 1em; }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-side" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="i-columns" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol>
+</svg>
+
 <div id="gate"><form>
-  <label for="pw">Passwort</label>
-  <input id="pw" type="password" autofocus>
-  <button>Öffnen</button>
-  <span id="pwerr" style="color:#b00"></span>
+  <div class="brand"><svg><use href="#i-book"/></svg>Paper MD Reader</div>
+  <input id="pw" type="password" placeholder="Passwort" aria-label="Passwort" autofocus>
+  <button class="primary">Öffnen</button>
+  <span id="pwerr"></span>
 </form></div>
 
 <header>
-  <b>Paper MD Reader</b>
-  <button id="open">Ordner öffnen</button>
-  <button id="reconnect" hidden></button>
-  <button id="toggle">Liste ein/aus</button>
-  <button id="add">+ Spalte</button>
-  <span class="info" id="info">Ordner wählen, der Notizen und PDFs enthält (z. B. 1_Theoretische_Fundierung)</span>
+  <div class="brand"><svg><use href="#i-book"/></svg>Paper MD Reader</div>
+  <button id="open" class="primary"><svg><use href="#i-folder"/></svg>Ordner öffnen</button>
+  <button id="reconnect" hidden><svg><use href="#i-refresh"/></svg><span></span></button>
+  <button id="toggle" title="Liste ein-/ausblenden"><svg><use href="#i-side"/></svg>Liste</button>
+  <button id="add" title="Weitere Spalte zum Vergleichen"><svg><use href="#i-plus"/></svg>Spalte</button>
+  <span class="status" id="info">Ordner mit Notizen und PDFs wählen, z. B. 1_Theoretische_Fundierung</span>
+  <div id="progress"></div>
 </header>
 <div id="app">
-  <div id="side">
-    <input id="q" type="search" placeholder="Suchen: Titel, Autor, Text der ersten Seiten, Dateiname">
+  <aside id="side">
+    <div class="search"><svg><use href="#i-search"/></svg><input id="q" type="search" placeholder="Titel, Autor, Text, Dateiname …  ( / )"></div>
+    <div class="chips" id="chips">
+      <button data-f="all" class="on">Alle</button>
+      <button data-f="md">Notizen <small id="c-md"></small></button>
+      <button data-f="pdf">PDFs <small id="c-pdf"></small></button>
+      <button data-f="un" title="PDFs, auf die keine Notiz verlinkt">Nicht zitiert <small id="c-un"></small></button>
+    </div>
     <div id="list"></div>
-  </div>
-  <div id="panes"></div>
+  </aside>
+  <main id="panes"></main>
 </div>
+<div id="toast"></div>
 
 <script type="module">
 import { marked } from 'https://cdn.jsdelivr.net/npm/marked@15.0.7/lib/marked.esm.js';
@@ -78,7 +176,7 @@ if (localStorage.pw === PW_HASH) gate.remove();
 gate.querySelector('form')?.addEventListener('submit', async e => {
   e.preventDefault();
   if (await sha(document.getElementById('pw').value) === PW_HASH) { localStorage.pw = PW_HASH; gate.remove(); }
-  else document.getElementById('pwerr').textContent = 'Falsch';
+  else document.getElementById('pwerr').textContent = 'Falsches Passwort';
 });
 
 // --- Kleiner IndexedDB-Speicher für den Ordner-Zugriff ---
@@ -92,9 +190,30 @@ const kv = (mode, fn) => new Promise((res, rej) => {
   };
 });
 
-let files = [], summary = '';  // files: {path, name, type, handle, meta?}
+let files = [], summary = '', filter = 'all';  // files: {path, name, type, handle, meta?}
 const urls = new Map();  // path -> blob URL
 const $ = id => document.getElementById(id);
+const icon = n => `<svg><use href="#i-${n}"/></svg>`;
+let toastTimer;
+function toast(html, sticky) {
+  const t = $('toast'); t.innerHTML = html; t.classList.add('on');
+  clearTimeout(toastTimer); if (!sticky) toastTimer = setTimeout(() => t.classList.remove('on'), 7000);
+}
+let pdfjsP;
+const getPdfjs = () => pdfjsP ??= import(PDFJS + 'pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs'; return m; });
+const PDF_LINK = /\]\(([^)\s]+?\.pdf)(?:#page=(\d+))?\)/gi;
+const pageOf = href => +(href.split('#')[1] || '').match(/page=(\d+)/)?.[1] || null;
+
+// Für jedes PDF: welche Notizen darauf verlinken (mit Seite)
+function buildRefs() {
+  for (const f of files) if (f.type === 'pdf') f.refs = [];
+  for (const m of files) if (m.type === 'md')
+    for (const [, href, page] of m.text.matchAll(PDF_LINK)) {
+      const p = resolve(m.path, href);
+      if (p?.type === 'pdf') p.refs.push({ from: m.path, page: +page || null });
+    }
+}
+const noteCount = f => new Set(f.refs?.map(r => r.from)).size;
 
 // --- Ordner laden ---
 async function walk(dir, prefix, out) {
@@ -110,8 +229,14 @@ async function useDir(dir) {
   await walk(dir, '', out);
   out.sort((a, b) => a.path.localeCompare(b.path, 'de'));
   files = out;
-  urls.forEach(URL.revokeObjectURL); urls.clear();
-  summary = $('info').textContent = `${dir.name}: ${files.filter(f => f.type === 'md').length} Notizen, ${files.filter(f => f.type === 'pdf').length} PDFs`;
+  urls.forEach(URL.revokeObjectURL); urls.clear(); fullTexts.clear();
+  $('info').textContent = 'Lese Notizen …';
+  for (const f of files) if (f.type === 'md') f.text = await (await f.handle.getFile()).text();
+  buildRefs();
+  const n = t => files.filter(f => f.type === t).length;
+  summary = $('info').textContent = `${dir.name} · ${n('md')} Notizen · ${n('pdf')} PDFs`;
+  $('c-md').textContent = n('md'); $('c-pdf').textContent = n('pdf');
+  $('c-un').textContent = files.filter(f => f.type === 'pdf' && !f.refs.length).length;
   $('reconnect').hidden = true;
   renderList();
   indexPdfs();
@@ -125,23 +250,23 @@ $('open').onclick = async () => {
 kv('readonly', s => s.get('dir')).then(dir => {
   if (!dir) return;
   const b = $('reconnect');
-  b.hidden = false; b.textContent = `Wieder öffnen: ${dir.name}`;
+  b.hidden = false; b.querySelector('span').textContent = dir.name;
+  b.title = 'Zuletzt benutzten Ordner wieder öffnen';
   b.onclick = async () => { if (await dir.requestPermission({ mode: 'read' }) === 'granted') useDir(dir); };
 });
 
 // --- PDF-Index: Metadaten + Text der ersten 2 Seiten, im localStorage zwischengespeichert ---
 async function indexPdfs() {
-  let pdfjs;
   const todo = files.filter(f => f.type === 'pdf');
   for (const [i, f] of todo.entries()) {
+    $('progress').style.width = (100 * (i + 1) / todo.length) + '%';
     try {
       const file = await f.handle.getFile();
       const key = 'idx|' + f.path + '|' + file.size + '|' + file.lastModified;
       let meta = JSON.parse(localStorage[key] || 'null');
       if (!meta) {
-        $('info').textContent = `Indexiere PDFs ${i + 1}/${todo.length} …`;
-        if (!pdfjs) { pdfjs = await import(PDFJS + 'pdf.min.mjs'); pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs'; }
-        const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+        $('info').textContent = `Indexiere PDFs ${i + 1} / ${todo.length} …`;
+        const doc = await (await getPdfjs()).getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
         const info = (await doc.getMetadata().catch(() => ({}))).info || {};
         let text = '';
         for (let p = 1; p <= Math.min(2, doc.numPages); p++)
@@ -152,14 +277,17 @@ async function indexPdfs() {
       }
       f.meta = meta;
     } catch (e) { f.meta = { title: '', author: '', text: '', err: String(e) }; }
+    f.hay = null;
     if (i % 5 === 4 || i === todo.length - 1) renderList();
   }
   $('info').textContent = summary;
+  setTimeout(() => $('progress').style.width = 0, 600);
 }
 
 // --- Seitenleiste ---
 const norm = s => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hl = (s, terms) => terms.reduce((h, t) => h.replace(new RegExp('(' + esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi'), '<mark>$1</mark>'), esc(s));
 function label(f) {
   if (f.type === 'md') return f.name.replace(/\.md$/i, '');
   const m = f.meta;
@@ -167,33 +295,55 @@ function label(f) {
   return m?.text ? m.text.slice(0, 90) : f.name;
 }
 function renderList() {
-  const terms = norm($('q').value).split(/\s+/).filter(Boolean);
+  const raw = $('q').value.trim().split(/\s+/).filter(Boolean), terms = raw.map(norm);
+  const open = new Set(panes.map(p => p.path));
   const html = { md: '', pdf: '' };
+  if (!files.length) {
+    $('list').innerHTML = '<div class="empty">' + icon('folder') + '<b>Noch kein Ordner geöffnet</b><p>Oben auf „Ordner öffnen“ klicken und den Ordner wählen, der die Notizen und die PDFs enthält.</p></div>';
+    return;
+  }
   for (const f of files) {
-    const hay = norm([f.path, f.meta?.title, f.meta?.author, f.meta?.text].join(' '));
+    if (filter === 'un' ? f.type !== 'pdf' || f.refs.length : filter !== 'all' && f.type !== filter) continue;
+    // Notizen werden im Volltext durchsucht, PDFs über Titel, Autor und die ersten 2 Seiten
+    const hay = f.hay ??= norm([f.path, f.text, f.meta?.title, f.meta?.author, f.meta?.text].join(' '));
     if (!terms.every(t => hay.includes(t))) continue;
     let snip = '';
-    if (terms.length && f.meta?.text) {
-      const t = norm(f.meta.text), at = t.indexOf(terms[0]);
-      if (at >= 0) snip = '…' + f.meta.text.slice(Math.max(0, at - 40), at + 80) + '…';
+    const body = f.text || f.meta?.text;
+    if (terms.length && body) {
+      const at = norm(body).indexOf(terms[0]);
+      if (at >= 0) snip = '…' + body.slice(Math.max(0, at - 40), at + 100).replace(/\s+/g, ' ') + '…';
     }
-    html[f.type] += `<div class="item" data-path="${esc(f.path)}" title="${esc(f.path)}"><div class="t">${esc(label(f))}</div>`
-      + (f.meta?.author ? `<div class="f">${esc(f.meta.author)}</div>` : '')
-      + `<div class="f">${esc(f.path)}</div>` + (snip ? `<div class="s">${esc(snip)}</div>` : '') + '</div>';
+    const sub = [f.meta?.author, f.path].filter(Boolean).join(' · ');
+    const refs = f.type !== 'pdf' ? '' : f.refs.length ? `<span class="refs" title="Anzahl Notizen, die auf dieses PDF verlinken">↩ ${noteCount(f)} Notiz${noteCount(f) > 1 ? 'en' : ''}</span>` : '<span class="refs no">nicht zitiert</span>';
+    html[f.type] += `<div class="item${open.has(f.path) ? ' open' : ''}" data-path="${esc(f.path)}" title="${esc(f.path)}"><span class="badge ${f.type}">${f.type.toUpperCase()}</span><div>`
+      + `<div class="t">${hl(label(f), raw)}</div><div class="f">${refs} ${esc(sub)}</div>`
+      + (snip ? `<div class="s">${hl(snip, raw)}</div>` : '') + '</div></div>';
   }
-  $('list').innerHTML = `<h4>Notizen (MD)</h4>${html.md || '<div class="empty">–</div>'}<h4>Papers (PDF)</h4>${html.pdf || '<div class="empty">–</div>'}`;
+  const sec = (t, h) => filter === 'all' || filter === t || (filter === 'un' && t === 'pdf') ?`<h4>${t === 'md' ? 'Notizen' : 'Papers'}</h4>${h || '<div class="none">Keine Treffer</div>'}` : '';
+  $('list').innerHTML = sec('md', html.md) + sec('pdf', html.pdf);
 }
 $('q').oninput = renderList;
-$('list').onclick = e => { const it = e.target.closest('.item'); if (it) open(active, it.dataset.path); };
+$('chips').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  filter = b.dataset.f;
+  $('chips').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  renderList();
+};
+$('list').onclick = e => { const it = e.target.closest('.item'); if (it) open(active, it.dataset.path, { term: $('q').value.trim().split(/\s+/)[0] }); };
 $('toggle').onclick = () => $('side').classList.toggle('hidden');
+document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('q').focus(); } });
 
 // --- Spalten ---
 const panes = [];
 let active;
 function addPane() {
-  const el = document.createElement('div');
+  const el = document.createElement('section');
   el.className = 'pane';
-  el.innerHTML = '<div class="ph"><span>leer – links eine Datei wählen</span><button title="Seitenzahl wählen" class="pg" hidden>Seite</button><button title="Spalte schließen" class="x">×</button></div><div class="pb"><div class="empty">Klick auf eine Datei links öffnet sie in der markierten Spalte. Links zu PDFs in Notizen öffnen sich in der Spalte daneben (Strg+Klick: neue Spalte).</div></div>';
+  el.innerHTML = `<div class="ph"><div class="titles"><div class="title">Leere Spalte</div><div class="sub">Datei links wählen</div></div>`
+    + `<span class="target" title="Klicks in der Liste öffnen hier">Ziel</span>`
+    + `<button class="pg" title="Seite wählen" hidden></button><button class="icon x" title="Spalte schließen">${icon('x')}</button>`
+    + `<div class="pt none"></div></div>`
+    + `<div class="pb"><div class="empty">${icon('columns')}<b>Leere Spalte</b><p>Datei in der Liste links anklicken – sie öffnet sich in der blau markierten Spalte. PDF-Links in Notizen öffnen sich in der Spalte daneben, mit Strg+Klick in einer neuen.</p></div></div>`;
   const pane = { el };
   el.addEventListener('mousedown', () => setActive(pane));
   el.querySelector('.x').onclick = e => {
@@ -201,49 +351,57 @@ function addPane() {
     if (panes.length === 1) return;
     panes.splice(panes.indexOf(pane), 1); el.remove();
     if (active === pane) setActive(panes[0]);
+    renderList();
   };
-  el.querySelector('.pg').onclick = () => { const p = prompt('Seite:', pane.page || 1); if (p) open(pane, pane.path, +p); };
+  el.querySelector('.pg').onclick = () => { const p = prompt('Seite:', pane.page || 1); if (p) open(pane, pane.path, { page: +p }); };
   el.querySelector('.pb').addEventListener('click', e => onLink(e, pane));
   $('panes').append(el); panes.push(pane); setActive(pane);
   return pane;
 }
 function setActive(p) { panes.forEach(x => x.el.classList.toggle('active', x === p)); active = p; }
 $('add').onclick = addPane;
+// Spalte neben `pane` (oder eine neue), damit Notiz und PDF nebeneinander stehen
+function neighbour(pane, fresh) {
+  const t = panes[(panes.indexOf(pane) + 1) % panes.length];
+  return fresh || t === pane ? addPane() : t;
+}
 
 // Pfad relativ zur Notiz auflösen; wenn nicht gefunden, Datei gleichen Namens irgendwo im Ordner.
 function resolve(fromPath, href) {
   const parts = fromPath.split('/').slice(0, -1);
-  for (const seg of decodeURIComponent(href).split('/')) {
+  let rel; try { rel = decodeURIComponent(href.split('#')[0]); } catch { rel = href.split('#')[0]; }
+  for (const seg of rel.split('/')) {
     if (seg === '..') parts.pop(); else if (seg && seg !== '.') parts.push(seg);
   }
   const p = parts.join('/');
   return files.find(f => f.path === p) || files.find(f => f.name === p.split('/').pop());
 }
+const isLocal = href => href && !/^(https?:|mailto:|#)/i.test(href);
 
 function onLink(e, pane) {
   const a = e.target.closest('a');
   if (!a || !pane.path) return;
   const href = a.getAttribute('href') || '';
-  if (/^(https?:|mailto:|#)/i.test(href)) { if (!href.startsWith('#')) a.target = '_blank'; return; }
+  if (!isLocal(href)) { if (!href.startsWith('#')) a.target = '_blank'; return; }
   e.preventDefault();
-  const [file, hash] = href.split('#');
-  const f = resolve(pane.path, file);
-  if (!f) return alert('Nicht gefunden: ' + decodeURIComponent(file));
-  const page = +(hash || '').match(/page=(\d+)/)?.[1] || undefined;
+  const f = resolve(pane.path, href);
+  if (!f) return toast('Datei nicht gefunden: ' + esc(href));
   if (f.type === 'md') return open(pane, f.path);
-  let target = panes[(panes.indexOf(pane) + 1) % panes.length];
-  if (e.ctrlKey || e.metaKey || target === pane) target = addPane();
-  open(target, f.path, page);
+  open(neighbour(pane, e.ctrlKey || e.metaKey), f.path, { page: pageOf(href) });
 }
 
-async function open(pane, path, page) {
+async function open(pane, path, { page, term, linkTo } = {}) {
   const f = files.find(x => x.path === path);
   if (!f) return;
   pane.path = path; pane.page = page;
-  const ph = pane.el.querySelector('.ph span'), body = pane.el.querySelector('.pb');
-  ph.textContent = f.path + (page ? `  ·  S. ${page}` : '');
-  ph.title = f.path;
-  pane.el.querySelector('.pg').hidden = f.type !== 'pdf';
+  const body = pane.el.querySelector('.pb'), pg = pane.el.querySelector('.pg'), pt = pane.el.querySelector('.pt');
+  pane.el.querySelector('.title').innerHTML = `<span class="badge ${f.type}">${f.type.toUpperCase()}</span> ${esc(label(f))}`;
+  pane.el.querySelector('.sub').textContent = f.path;
+  pane.el.querySelector('.ph').title = f.path;
+  pg.hidden = f.type !== 'pdf';
+  pg.textContent = page ? `S. ${page}` : 'Seite …';
+  pt.innerHTML = ''; pt.classList.add('none');
+  renderList();
   if (f.type === 'pdf') {
     if (!urls.has(path)) urls.set(path, URL.createObjectURL(await f.handle.getFile()));
     // neues iframe statt Hash-Wechsel, damit der PDF-Viewer zuverlässig auf die Seite springt
@@ -251,12 +409,129 @@ async function open(pane, path, page) {
     const fr = document.createElement('iframe');
     fr.src = urls.get(path) + (page ? '#page=' + page : '');
     body.append(fr);
-  } else {
-    const src = await (await f.handle.getFile()).text();
-    // Obsidian-Markierung ==text== als <mark>
-    body.innerHTML = '<div class="md">' + marked.parse(src.replace(/==([^\n]+?)==/g, '<mark>$1</mark>')) + '</div>';
-    body.scrollTop = 0;
+    // Rückverweise: welche Notizen zitieren dieses PDF?
+    if (f.refs?.length) {
+      const sel = document.createElement('select');
+      sel.title = 'Stellen in deinen Notizen, die auf dieses PDF verlinken';
+      sel.innerHTML = `<option value="">↩ zitiert in ${noteCount(f)} Notiz(en), ${f.refs.length} Stellen …</option>`
+        + f.refs.map((r, i) => `<option value="${i}">${esc(r.from.split('/').pop().replace(/\.md$/i, ''))}${r.page ? ' – S. ' + r.page : ''}</option>`).join('');
+      sel.onchange = () => { const r = f.refs[sel.value]; sel.value = ''; if (r) open(neighbour(pane), r.from, { linkTo: { path, page: r.page } }); };
+      pt.append(sel); pt.classList.remove('none');
+    }
+    return;
   }
+  // Notiz rendern; Obsidian-Markierung ==text== als <mark>
+  f.text = await (await f.handle.getFile()).text();
+  body.innerHTML = '<article class="note">' + marked.parse(f.text.replace(/==([^\n]+?)==/g, '<mark>$1</mark>')) + '</article>';
+  body.querySelectorAll('table').forEach(t => t.outerHTML = '<div class="tw">' + t.outerHTML + '</div>');
+  body.scrollTop = 0;
+
+  // Gliederung zum Springen
+  const heads = [...body.querySelectorAll('h1, h2, h3')];
+  if (heads.length > 2) {
+    const sel = document.createElement('select');
+    sel.title = 'Zu Abschnitt springen';
+    sel.innerHTML = '<option value="">☰ Gliederung …</option>' + heads.map((h, i) => `<option value="${i}">${h.tagName === 'H3' ? ' ' : ''}${esc(h.textContent)}</option>`).join('');
+    sel.onchange = () => { heads[sel.value]?.scrollIntoView({ block: 'start' }); sel.value = ''; };
+    pt.append(sel);
+  }
+  // Zitat prüfen
+  const qb = document.createElement('button');
+  qb.textContent = '❝ Zitat im PDF prüfen';
+  qb.title = 'Zitat in der Notiz markieren, dann klicken: sucht den Wortlaut im verlinkten PDF und springt zur Fundseite';
+  qb.onmousedown = e => e.preventDefault(); // Markierung nicht verlieren
+  qb.onclick = () => checkQuote(pane);
+  pt.append(qb);
+  // Links prüfen: fehlende Dateien und Seiten jenseits des PDF-Endes rot markieren
+  const bad = [];
+  for (const a of body.querySelectorAll('a[href]')) {
+    const href = a.getAttribute('href');
+    if (!isLocal(href)) continue;
+    const t = resolve(path, href), pgN = pageOf(href);
+    const why = !t ? 'Datei nicht gefunden' : t.meta?.pages && pgN > t.meta.pages ? `Seite ${pgN} gibt es nicht (PDF hat ${t.meta.pages} Seiten)` : '';
+    if (why) { a.classList.add('bad'); a.title = why; bad.push(a); }
+  }
+  if (bad.length) {
+    const w = document.createElement('span');
+    w.className = 'warn'; w.textContent = `⚠ ${bad.length} defekte Links`; w.title = 'Klick: zum nächsten springen';
+    let i = 0; w.onclick = () => bad[i++ % bad.length].scrollIntoView({ block: 'center' });
+    pt.append(w);
+  }
+  pt.classList.remove('none');
+
+  // Sprungziel: Suchbegriff oder Link auf eine bestimmte PDF-Seite
+  let target;
+  if (linkTo) target = [...body.querySelectorAll('a[href]')].find(a => isLocal(a.getAttribute('href')) && resolve(path, a.getAttribute('href'))?.path === linkTo.path && pageOf(a.getAttribute('href')) === linkTo.page);
+  else if (term) target = markFirst(body, term);
+  if (target) { target.classList.add('flash'); target.scrollIntoView({ block: 'center' }); }
+}
+
+// erstes Vorkommen eines Begriffs im Text markieren
+function markFirst(root, term) {
+  const t = norm(term), w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    const at = norm(n.data).indexOf(t);
+    if (at < 0) continue;
+    const r = document.createRange(); r.setStart(n, at); r.setEnd(n, Math.min(at + term.length, n.data.length));
+    const m = document.createElement('mark'); m.className = 'hit'; r.surroundContents(m);
+    return m;
+  }
+}
+
+// --- Zitat prüfen ---
+const fullTexts = new Map(); // PDF-Pfad -> {s: normalisierter Volltext, starts: Seitenanfänge}
+const qn = s => norm(s).replace(/-\s+/g, '').replace(/[^a-z0-9ß]+/g, ' ').trim();
+async function fullText(f) {
+  if (fullTexts.has(f.path)) return fullTexts.get(f.path);
+  const doc = await (await getPdfjs()).getDocument({ data: new Uint8Array(await (await f.handle.getFile()).arrayBuffer()) }).promise;
+  let s = ''; const starts = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    if (p % 10 === 1) toast(`Lese ${esc(label(f))} … Seite ${p} / ${doc.numPages}`, true);
+    starts.push(s.length);
+    s += qn((await (await doc.getPage(p)).getTextContent()).items.map(it => it.str).join(' ')) + ' ';
+  }
+  doc.destroy();
+  const r = { s, starts };
+  fullTexts.set(f.path, r);
+  return r;
+}
+async function checkQuote(pane) {
+  const sel = getSelection(), txt = sel.toString().trim();
+  const body = pane.el.querySelector('.pb');
+  if (txt.length < 10 || !body.contains(sel.anchorNode)) return toast('Erst ein Zitat in der Notiz markieren (ein paar Wörter reichen), dann auf „Zitat im PDF prüfen“ klicken.');
+  // Welches PDF? Link im selben Absatz/Listenpunkt, sonst der letzte PDF-Link davor, sonst ein offenes PDF
+  const node = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
+  const links = el => [...(el?.querySelectorAll('a[href]') || [])].filter(a => resolve(pane.path, a.getAttribute('href'))?.type === 'pdf');
+  let a = links(node.closest('li, p, td, blockquote'))[0];
+  let pdf = a && resolve(pane.path, a.getAttribute('href'));
+  if (!pdf) {
+    a = links(body).filter(x => x.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+    pdf = a && resolve(pane.path, a.getAttribute('href'));
+  }
+  pdf ??= files.find(f => f.type === 'pdf' && panes.some(p => p !== pane && p.path === f.path));
+  if (!pdf) return toast('Kein PDF gefunden: Link im selben Absatz setzen oder das PDF in einer Spalte öffnen.');
+  const linkPage = a && resolve(pane.path, a.getAttribute('href')) === pdf ? pageOf(a.getAttribute('href')) : null;
+
+  // längstes Stück zwischen Auslassungen […] suchen; wenn nicht gefunden, Anfang oder Ende
+  const frags = txt.split(/\[…\]|\[\.\.\.\]|…|\.\.\./).map(qn).filter(Boolean).sort((x, y) => y.length - x.length);
+  const needle = frags[0];
+  if (!needle) return;
+  const { s, starts } = await fullText(pdf);
+  let at = s.indexOf(needle), partial = false;
+  if (at < 0) {
+    const w = needle.split(' ');
+    for (const part of [w.slice(0, 7), w.slice(-7)]) if (part.length >= 4 && (at = s.indexOf(part.join(' '))) >= 0) { partial = true; break; }
+  }
+  const name = esc(label(pdf));
+  if (at < 0) return toast(`✗ Wortlaut nicht gefunden in „${name}“.<br><small>Mögliche Gründe: sinngemäß/übersetzt, Tippfehler, gescanntes PDF ohne Text oder anderes PDF gemeint.</small>`);
+  const page = starts.findLastIndex(x => x <= at) + 1;
+  let msg = `${partial ? '≈ Teilweise' : '✓ Wortlaut'} gefunden in „${name}“ auf PDF-Seite <b>${page}</b>.`;
+  if (linkPage && linkPage !== page) msg += `<br>⚠ Dein Link zeigt auf PDF-Seite ${linkPage}.`;
+  else if (linkPage) msg += ' Link-Seite stimmt.';
+  if (partial) msg += '<br><small>Nur Anfang oder Ende passt – Wortlaut genau vergleichen.</small>';
+  toast(msg);
+  const target = panes.find(p => p !== pane && p.path === pdf.path) || neighbour(pane);
+  open(target, pdf.path, { page });
 }
 
 addPane(); addPane(); setActive(panes[0]);
