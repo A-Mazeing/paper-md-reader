@@ -69,7 +69,35 @@
   .seg > button:last-child, .seg > button:has(+ [hidden]) { border-radius: 0 7px 7px 0; }
   .seg small { opacity: .75; font-size: 11px; }
   .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
-  #help { position: fixed; top: 54px; right: 14px; width: 380px; max-height: calc(100vh - 80px); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.18); z-index: 10; }
+  #help, #ai, #focus { position: fixed; top: 54px; right: 14px; width: 380px; max-height: calc(100vh - 80px); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.18); z-index: 10; }
+  .popb { padding: 10px 14px 14px; font-size: 13px; display: flex; flex-direction: column; gap: 9px; }
+  .popb input, .popb select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); }
+  .popb .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .popb .row input { flex: 1; min-width: 0; }
+  .popb label { font-weight: 650; }
+  .popb details { border-top: 1px solid var(--line); padding-top: 8px; }
+  .popb summary { cursor: pointer; color: var(--sub); }
+  .small { font-size: 12px; }
+  .muted { color: var(--muted); }
+  .okc { color: #2f9e44; } .bad { color: var(--pdf); }
+  .chip { display: inline-flex; align-items: center; gap: 2px; background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 1px 2px 1px 9px; font-size: 12px; margin: 0 4px 4px 0; }
+  .chip .icon { padding: 2px; }
+  #fapps { min-height: 22px; }
+  #aibtn.ok { color: var(--accent); }
+  #focusbtn.on { background: var(--accent); color: #fff; border-color: var(--accent); font-variant-numeric: tabular-nums; }
+  .rmbar { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; gap: 4px; padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: 12px; overflow-x: auto; white-space: nowrap; z-index: 6; }
+  .rmbar button { font-size: 12px; padding: 2px 8px; }
+  .rmbar button.on { background: var(--accent-soft); border-color: var(--accent); font-weight: 650; }
+  .rmbar button.done { color: var(--muted); }
+  .rmbar .arr { color: var(--muted); }
+  .rmbar .sp { flex: 1; }
+  .pdfwrap:has(.rmbar:not([hidden])) .vc, .pdfwrap:has(.rmbar:not([hidden])) .annp { top: 40px; }
+  .sumb { font-size: 13px; line-height: 1.5; }
+  .sumb p { margin: 8px 0; } .sumb ul { padding-left: 18px; margin: 4px 0; }
+  .sumb a { color: var(--accent); }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .textLayer .flashspan { background: rgba(255, 196, 0, .45); border-radius: 2px; }
   #help dl { margin: 0; padding: 6px 14px 14px; font-size: 13px; }
   #help dt { font-weight: 650; margin-top: 10px; }
   #help dd { margin: 2px 0 0; color: var(--sub); }
@@ -217,6 +245,8 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
     <button id="add" title="Weitere Spalte zum Vergleichen"><svg><use href="#i-plus"/></svg>Spalte</button>
   </div>
   <span class="status" id="info">Kein Ordner geöffnet</span>
+  <button id="focusbtn" title="Fokusmodus: Zeit, Programm-Sperre, Musik"><b>◎</b>Fokus</button>
+  <button id="aibtn" title="Claude-Zugang (API-Key) für Zusammenfassungen">✦ Claude</button>
   <button id="theme" title="Hell / Dunkel umschalten"></button>
   <button id="helpbtn" title="Kurzanleitung"><b>?</b></button>
   <div id="progress"></div>
@@ -235,6 +265,42 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
   <main id="panes"></main>
 </div>
 <div id="toast"></div>
+<div id="ai" hidden>
+  <div class="annh"><b>✦ Claude-Zugang</b><button class="icon" id="aix" title="Schließen"><svg><use href="#i-x"/></svg></button></div>
+  <div class="popb">
+    <span>Für Zusammenfassungen brauchst du einen API-Key mit Guthaben aus der <a href="https://platform.claude.com/settings/keys" target="_blank">Claude Console</a> (nicht dein claude.ai-Abo).</span>
+    <div class="row"><input id="aikey" type="password" autocomplete="off" placeholder="sk-ant-…"><button id="aisave" class="primary">Speichern &amp; prüfen</button><button id="aidel">Entfernen</button></div>
+    <span id="aimsg" class="small"></span>
+    <span class="muted small">Modell: Claude Sonnet 5.5 · grob 10–20 Cent je Paper. Der Key bleibt nur in diesem Browser und geht nur an api.anthropic.com. An fremden Rechnern nicht speichern.</span>
+  </div>
+</div>
+<div id="focus" hidden>
+  <div class="annh"><b>◎ Fokusmodus</b><button class="icon" id="focusx" title="Schließen"><svg><use href="#i-x"/></svg></button></div>
+  <div class="popb" id="frun" hidden>
+    <span id="fleft"></span>
+    <span class="muted small">Gesperrte Programme werden minimiert, sobald sie nach vorne kommen. Die Zeit läuft im Helfer weiter, auch wenn du diesen Tab schließt.</span>
+    <div class="row"><button id="fstop">Fokus beenden</button></div>
+  </div>
+  <div class="popb" id="fset">
+    <label>Dauer</label>
+    <div class="row"><input id="fmin" type="number" min="1" max="600" style="max-width:80px"> Minuten <button data-min="25">25</button><button data-min="50">50</button><button data-min="90">90</button></div>
+    <label>Programme</label>
+    <select id="fmode"><option value="block">Diese Programme sperren</option><option value="allow">Nur diese Programme erlauben</option></select>
+    <div class="row"><input id="fapp" list="fappl" placeholder="z. B. discord.exe"><datalist id="fappl"></datalist><button id="faddapp">Hinzufügen</button></div>
+    <div id="fapps"></div>
+    <span class="small" id="fhelper"></span>
+    <label>Musik</label>
+    <input id="fplaylist" placeholder="Spotify-Link deiner Work-Playlist (Teilen → Link kopieren)">
+    <details>
+      <summary>Playlist automatisch abspielen (Spotify Premium)</summary>
+      <div class="popb" style="padding:8px 0 0">
+        <span class="small">Ohne das öffnet sich nur die Playlist in Spotify. Einmalig: auf <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com</a> eine App anlegen (Web API), als Redirect URI <code id="fredirect"></code> eintragen und die Client-ID hier einfügen.</span>
+        <div class="row"><input id="fspid" placeholder="Client-ID"><button id="fspconnect">Verbinden</button><span id="fspstate" class="okc small"></span></div>
+      </div>
+    </details>
+    <div class="row"><button id="fstart" class="primary">◎ Fokus starten</button></div>
+  </div>
+</div>
 <div id="help" hidden>
   <div class="annh"><b>Kurzanleitung</b><button class="icon" id="helpx" title="Schließen"><svg><use href="#i-x"/></svg></button></div>
   <dl>
@@ -242,7 +308,9 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
     <dt>Liste</dt><dd>Suche (Taste <kbd>/</kbd>) durchsucht Notizen im Volltext, PDFs nach Titel, Autor, ersten Seiten und deinen Markierungen. Abschnitte lassen sich einklappen.</dd>
     <dt>Notizen</dt><dd>PDF-Link anklicken → PDF öffnet sich daneben auf der Seite (<kbd>Strg</kbd>+Klick: neue Spalte). Zitat markieren → <b>❝ Zitat prüfen</b> sucht den Wortlaut im PDF. Rot unterstrichene Links führen ins Leere.</dd>
     <dt>PDFs</dt><dd>Text auswählen → Farbe, <b>✎ Notiz</b> oder <b>⧉ Zitat</b>. <b>✎</b> oben zeigt alle Markierungen und kopiert sie als Markdown mit Seitenlinks. <b>↩</b> zeigt, wo du das Paper zitierst.</dd>
-    <dt>Speichern</dt><dd>Markierungen liegen in <code>.paper-reader-markierungen.json</code> im jeweiligen Ordner; die PDFs bleiben unverändert.</dd>
+    <dt>Claude</dt><dd><b>✦ Claude</b> oben: API-Key eintragen. In der PDF-Spalte erstellt <b>✦</b> eine Zusammenfassung; <b>▶ Lesemodus</b> führt durch Zusammenfassung → Abstract → Fazit → ganzes Paper.</dd>
+    <dt>Fokus</dt><dd><b>◎ Fokus</b>: Zeit einstellen, Programme sperren oder nur bestimmte erlauben (braucht den Windows-Helfer), Spotify-Playlist starten.</dd>
+    <dt>Speichern</dt><dd>Markierungen und Zusammenfassungen liegen in <code>.paper-reader-markierungen.json</code> und <code>.paper-reader-zusammenfassungen.json</code> im jeweiligen Ordner; die PDFs bleiben unverändert.</dd>
   </dl>
 </div>
 
@@ -319,7 +387,7 @@ async function useDir(slot, dir) {
     if (f.type === 'md') f.text = await (await f.handle.getFile()).text();
   }
   out.sort((a, b) => a.rel.localeCompare(b.rel, 'de'));
-  roots[slot] = { name: dir.name, handle: dir, files: out, ann: await loadAnn(dir) };
+  roots[slot] = { name: dir.name, handle: dir, files: out, ann: await loadStore(dir, 'ann'), sum: await loadStore(dir, 'sum') };
   rebuild();
 }
 function rebuild() {
@@ -423,7 +491,7 @@ function renderList() {
   for (const f of files) {
     if (filter === 'un' ? f.type !== 'pdf' || f.refs.length : filter !== 'all' && f.type !== filter) continue;
     // Notizen werden im Volltext durchsucht, PDFs über Titel, Autor und die ersten 2 Seiten
-    const hay = f.hay ??= norm([f.rel, f.text, f.meta?.title, f.meta?.author, f.meta?.text, ...(roots[f.root].ann[f.rel] || []).map(a => a.text + ' ' + a.note)].join(' '));
+    const hay = f.hay ??= norm([f.rel, f.text, f.meta?.title, f.meta?.author, f.meta?.text, ...(roots[f.root].ann[f.rel] || []).map(a => a.text + ' ' + a.note), sumOf(f)?.title, sumOf(f)?.summary].join(' '));
     if (!terms.every(t => hay.includes(t))) continue;
     let snip = '';
     const body = f.text || f.meta?.text;
@@ -435,7 +503,7 @@ function renderList() {
     const sub = [author, f.rel].filter(Boolean).join(' · ');
     const refs = f.type !== 'pdf' ? '' : f.refs.length ? `<span class="refs" title="Anzahl Notizen, die auf dieses PDF verlinken">↩ ${noteCount(f)} Notiz${noteCount(f) > 1 ? 'en' : ''}</span>` : '<span class="refs no">nicht zitiert</span>';
     html[f.root + f.type] = (html[f.root + f.type] || '') + `<div class="item${open.has(f.path) ? ' open' : ''}" data-path="${esc(f.path)}" title="${esc(roots[f.root].name + '/' + f.rel)}"><span class="badge ${f.type}">${f.type.toUpperCase()}</span><div>`
-      + `<div class="t">${hl(label(f), raw)}</div><div class="f">${refs}${annCount(f) ? ` <span class="refs" title="Markierungen und Notizen in diesem PDF">✎ ${annCount(f)}</span>` : ''} ${esc(sub)}</div>`
+      + `<div class="t">${hl(label(f), raw)}</div><div class="f">${refs}${annCount(f) ? ` <span class="refs" title="Markierungen und Notizen in diesem PDF">✎ ${annCount(f)}</span>` : ''}${sumOf(f) ? ' <span class="refs" title="Zusammenfassung vorhanden">✦</span>' : ''} ${esc(sub)}</div>`
       + (snip ? `<div class="s">${hl(snip, raw)}</div>` : '') + '</div></div>';
   }
   const shown = t => filter === 'all' || filter === t || (filter === 'un' && t === 'pdf');
@@ -454,9 +522,9 @@ $('list').addEventListener('toggle', e => {
   e.target.open ? collapsed.delete(k) : collapsed.add(k);
   localStorage.collapsed = JSON.stringify([...collapsed]);
 }, true);
-$('helpbtn').onclick = () => $('help').hidden = !$('help').hidden;
+$('helpbtn').onclick = () => { $('ai').hidden = $('focus').hidden = true; $('help').hidden = !$('help').hidden; };
 $('helpx').onclick = () => $('help').hidden = true;
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $('help').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('help').hidden = $('ai').hidden = $('focus').hidden = true; });
 $('chips').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   filter = b.dataset.f;
@@ -555,9 +623,9 @@ async function open(pane, path, { page, term, linkTo } = {}) {
     btn('−', 'Verkleinern', () => zoom(1 / 1.2), zg);
     btn('↔', 'Seitenbreite', () => zoom(0), zg);
     btn('+', 'Vergrößern', () => zoom(1.2), zg);
-    btn(`✎ Markierungen <span class="annc">${annCount(f)}</span>`, 'Liste der Markierungen und Notizen ein-/ausblenden', () => {
-      const p = pane.el.querySelector('.annp'); if (!p) return; p.hidden = !p.hidden; renderPanel(pane);
-    });
+    btn(`✎ <span class="annc">${annCount(f)}</span>`, 'Markierungen und Notizen ein-/ausblenden', () => showSide(pane, 'marks'));
+    btn('✦', 'Zusammenfassung von Claude ein-/ausblenden', () => showSide(pane, 'sump'));
+    btn('▶ Lesemodus', 'Geführt lesen: Zusammenfassung → Abstract → Fazit → ganzes Paper', () => readMode(pane));
     btn('↗', 'Im Browser-Viewer öffnen (neuer Tab)', async () => {
       if (!urls.has(path)) urls.set(path, URL.createObjectURL(await f.handle.getFile()));
       window.open(urls.get(path) + '#page=' + (pane.page || 1));
@@ -637,30 +705,33 @@ function markFirst(root, term) {
 // --- PDF-Viewer (pdf.js) mit Markierungen und Notizen ---
 // Gespeichert je Ordner in der Datei .paper-reader-markierungen.json (Kopie im Browser als Sicherung):
 // { "relativer/pfad.pdf": [ {id, page, rects:[{p,x,y,w,h} in Anteilen der Seite], text, note, color, t} ] }
-const ANN_FILE = '.paper-reader-markierungen.json';
+const STORES = { ann: '.paper-reader-markierungen.json', sum: '.paper-reader-zusammenfassungen.json' };
 const COLORS = { gelb: '#ffd43b', grün: '#69db7c', blau: '#4dabf7', rot: '#ff8787' };
 const annOf = f => (roots[f.root].ann[f.rel] ??= []);
 const annCount = f => roots[f.root]?.ann?.[f.rel]?.length || 0;
-async function loadAnn(dir) {
-  try { return JSON.parse(await (await (await dir.getFileHandle(ANN_FILE)).getFile()).text()); }
-  catch { return JSON.parse(localStorage['ann|' + dir.name] || '{}'); }
+async function loadStore(dir, k) {
+  try { return JSON.parse(await (await (await dir.getFileHandle(STORES[k])).getFile()).text()); }
+  catch { return JSON.parse(localStorage[k + '|' + dir.name] || '{}'); }
 }
-const saveTimers = [];
+const saveTimers = {};
+function saveStore(slot, k) {
+  const r = roots[slot], json = JSON.stringify(r[k], null, 1);
+  try { localStorage[k + '|' + r.name] = json; } catch { /* Browser-Sicherung voll: Datei bleibt maßgeblich */ }
+  clearTimeout(saveTimers[slot + k]);
+  saveTimers[slot + k] = setTimeout(async () => {
+    try {
+      const w = await (await r.handle.getFileHandle(STORES[k], { create: true })).createWritable();
+      await w.write(json); await w.close();
+    } catch {
+      toast('⚠ Nur im Browser gesichert: Der Ordner erlaubt kein Speichern.<br><small>Ordner neu wählen und „Änderungen zulassen“ bestätigen, dann landet es in der Datei ' + STORES[k] + '.</small>');
+    }
+  }, 600);
+}
 function saveAnn(f) {
   const r = roots[f.root];
   for (const k in r.ann) if (!r.ann[k].length) delete r.ann[k];
-  const json = JSON.stringify(r.ann, null, 1);
-  try { localStorage['ann|' + r.name] = json; } catch { /* Browser-Sicherung voll: Datei bleibt maßgeblich */ }
   f.hay = null;
-  clearTimeout(saveTimers[f.root]);
-  saveTimers[f.root] = setTimeout(async () => {
-    try {
-      const w = await (await r.handle.getFileHandle(ANN_FILE, { create: true })).createWritable();
-      await w.write(json); await w.close();
-    } catch {
-      toast('⚠ Markierungen nur im Browser gesichert: Der Ordner erlaubt kein Speichern.<br><small>Ordner neu wählen und „Änderungen zulassen“ bestätigen, dann landen sie in der Datei ' + ANN_FILE + '.</small>');
-    }
-  }, 600);
+  saveStore(f.root, 'ann');
 }
 
 let viewerLibP;
@@ -681,16 +752,16 @@ async function openPdf(pane, f, page) {
   }
   closePdf(pane);
   const body = pane.el.querySelector('.pb');
-  body.innerHTML = '<div class="pdfwrap"><div class="vc"><div class="pdfViewer"></div></div><aside class="annp" hidden></aside><div class="seltools" hidden></div></div>';
+  body.innerHTML = '<div class="pdfwrap"><div class="vc"><div class="pdfViewer"></div></div><aside class="annp marks" hidden></aside><aside class="annp sump" hidden></aside><div class="rmbar" hidden></div><div class="seltools" hidden></div></div>';
   const [lib, pdfjs] = await Promise.all([getViewerLib(), getPdfjs()]);
-  const container = body.querySelector('.vc'), panel = body.querySelector('.annp'), tools = body.querySelector('.seltools');
+  const container = body.querySelector('.vc'), panel = body.querySelector('.marks'), tools = body.querySelector('.seltools');
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await (await f.handle.getFile()).arrayBuffer()) }).promise;
   if (pane.path !== f.path || !body.contains(container)) return doc.destroy(); // inzwischen andere Datei gewählt
   const eventBus = new lib.EventBus(), linkService = new lib.PDFLinkService({ eventBus });
   const viewer = new lib.PDFViewer({ container, viewer: container.firstChild, eventBus, linkService, annotationEditorMode: pdfjs.AnnotationEditorType.DISABLE });
   linkService.setViewer(viewer);
   pane.pdf = { f, doc, viewer, fit: true };
-  eventBus.on('pagesinit', () => { viewer.currentScaleValue = 'page-width'; if (page) viewer.currentPageNumber = page; });
+  eventBus.on('pagesinit', () => { viewer.currentScaleValue = 'page-width'; if (page) viewer.currentPageNumber = page; pane.el.querySelector('.pg').textContent = `S. ${viewer.currentPageNumber} / ${doc.numPages}`; });
   eventBus.on('pagerendered', e => drawHl(pane, e.pageNumber));
   eventBus.on('pagechanging', e => { pane.page = e.pageNumber; pane.el.querySelector('.pg').textContent = `S. ${e.pageNumber} / ${doc.numPages}`; });
   viewer.setDocument(doc); linkService.setDocument(doc);
@@ -699,6 +770,7 @@ async function openPdf(pane, f, page) {
   container.addEventListener('click', e => clickHl(pane, e));
   container.addEventListener('scroll', () => tools.hidden = true);
   panel.addEventListener('click', e => panelClick(pane, e));
+  body.querySelector('.sump').addEventListener('click', e => sumClick(pane, e));
   panel.addEventListener('input', e => {
     const a = annOf(f).find(x => x.id === e.target.closest('.ann')?.dataset.id);
     if (a) { a.note = e.target.value; saveAnn(f); }
@@ -780,7 +852,7 @@ function addAnn(pane, rects, text, color, edit) {
   const a = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), page: rects[0]?.p ?? pane.page ?? 1, rects, text, note: '', color, t: new Date().toISOString() };
   annOf(f).push(a);
   saveAnn(f);
-  if (edit) pane.el.querySelector('.annp').hidden = false;
+  if (edit) showSide(pane, 'marks', true);
   refreshAnn(f);
   if (edit) focusAnn(pane, a.id);
 }
@@ -792,13 +864,12 @@ function clickHl(pane, e) {
   const b = box(pg), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height, n = +pg.dataset.pageNumber;
   const a = annOf(pane.pdf.f).find(a => a.rects.some(r => r.p === n && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h));
   if (!a) return;
-  pane.el.querySelector('.annp').hidden = false;
-  renderPanel(pane);
+  showSide(pane, 'marks', true);
   focusAnn(pane, a.id);
 }
 
 function renderPanel(pane) {
-  const p = pane.el.querySelector('.annp');
+  const p = pane.el.querySelector('.marks');
   if (!p || p.hidden || !pane.pdf) return;
   const list = [...annOf(pane.pdf.f)].sort((a, b) => a.page - b.page || (a.rects[0]?.y ?? 0) - (b.rects[0]?.y ?? 0));
   p.innerHTML = `<div class="annh"><b>Markierungen (${list.length})</b><button class="icon" data-a="close" title="Schließen">${icon('x')}</button></div>`
@@ -821,7 +892,7 @@ function panelClick(pane, e) {
   if (!act) return;
   e.preventDefault();
   const f = pane.pdf.f, a = annOf(f).find(x => x.id === e.target.closest('.ann')?.dataset.id);
-  if (act === 'close') pane.el.querySelector('.annp').hidden = true;
+  if (act === 'close') pane.el.querySelector('.marks').hidden = true;
   if (act === 'pagenote') addAnn(pane, [], '', 'gelb', true);
   if (act === 'all') copy(`**${label(f)}**\n\n` + [...annOf(f)].sort((x, y) => x.page - y.page).map(x => mdLine(f, x)).join('\n'));
   if (act === 'copy' && a) copy(mdLine(f, a));
@@ -908,6 +979,328 @@ async function checkQuote(pane) {
 
 addPane(); addPane(); setActive(panes[0]);
 renderList();
+
+// --- Claude: Zusammenfassung und Lesemodus ---
+// Der API-Key bleibt in diesem Browser (localStorage) und geht nur an api.anthropic.com.
+const AI_MODEL = 'claude-sonnet-5-5';
+let anthropicP;
+const getAnthropic = () => anthropicP ??= import('https://esm.sh/@anthropic-ai/sdk@1.21.0').then(m => m.default);
+const aiClient = async () => new (await getAnthropic())({ apiKey: localStorage.claudeKey, dangerouslyAllowBrowser: true });
+const sumOf = f => roots[f.root]?.sum?.[f.rel];
+const running = new Map(); // PDF-Pfad -> Fortschrittstext, solange Claude liest
+
+const SECTION = {
+  type: 'object', additionalProperties: false, required: ['page', 'heading', 'first_words'],
+  properties: { page: { type: 'integer' }, heading: { type: 'string' }, first_words: { type: 'string' } },
+};
+const SUM_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['title', 'summary', 'abstract', 'conclusion'],
+  properties: { title: { type: 'string' }, summary: { type: 'string' }, abstract: SECTION, conclusion: SECTION },
+};
+const SUM_SYSTEM = `Du bereitest wissenschaftliche Paper zum Lesen vor. Wer liest, schreibt eine Staatsexamensarbeit und liest so: erst deine Zusammenfassung, dann das Abstract, dann das Fazit, dann das ganze Paper. Schreib auf Deutsch, auch bei englischen Papern. Erfinde nichts; was nicht im Paper steht, lässt du weg.
+
+title: Titel des Papers wie im PDF.
+summary: Markdown, 250–400 Wörter, genau diese Abschnitte als fette Zeilen:
+**Worum geht es?** 2–3 Sätze.
+**Forschungsfrage & Methode** Design, Stichprobe, Kontext.
+**Zentrale Ergebnisse** Stichpunkte, jeweils mit Seite in Klammern, z. B. (S. 6).
+**Grenzen**
+**Leitfragen fürs Lesen** 2–3 Fragen, mit denen man das ganze Paper liest.
+Seitenangaben sind immer Seiten der PDF-Datei (erste Seite der Datei = 1), nicht die gedruckten Seitenzahlen.
+
+abstract und conclusion: wo der Abschnitt im PDF steht. page = PDF-Seite, heading = Überschrift wörtlich wie im PDF, first_words = die ersten 8–12 Wörter des Abschnitts wörtlich. Fehlt ein Abschnitt mit genau diesem Namen, nimm den passendsten (z. B. Summary, Discussion, Fazit). page = 0 nur, wenn es nichts Passendes gibt.`;
+
+const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+
+async function summarize(f) {
+  if (!localStorage.claudeKey) return openAi('Für Zusammenfassungen zuerst deinen Claude-API-Key eintragen.');
+  if (running.has(f.path)) return;
+  const file = await f.handle.getFile();
+  if (file.size > 30e6) return toast('Das PDF ist zu groß für Claude (max. ca. 30 MB / 600 Seiten).');
+  const show = t => { running.set(f.path, t); for (const p of panes) if (p.pdf?.f === f) renderSum(p); };
+  show('Claude liest das Paper …');
+  let Anthropic;
+  try {
+    Anthropic = await getAnthropic();
+    const client = await aiClient();
+    const stream = client.beta.messages.stream({
+      model: AI_MODEL,
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default', // bei einer Ablehnung übernimmt automatisch ein passendes anderes Modell
+      system: SUM_SYSTEM,
+      output_config: { format: { type: 'json_schema', schema: SUM_SCHEMA } },
+      messages: [{ role: 'user', content: [
+        { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: await b64(file) } },
+        { type: 'text', text: 'Bereite dieses Paper vor.' },
+      ] }],
+    });
+    let n = 0;
+    stream.on('text', t => { n += t.length; show(`Claude schreibt … ${n} Zeichen`); });
+    const msg = await stream.finalMessage();
+    if (msg.stop_reason === 'refusal') throw new Error('Claude hat die Anfrage abgelehnt.');
+    if (msg.stop_reason === 'max_tokens') throw new Error('Antwort abgeschnitten – bitte nochmal versuchen.');
+    const r = JSON.parse(msg.content.filter(b => b.type === 'text').map(b => b.text).join(''));
+    roots[f.root].sum[f.rel] = { ...r, model: msg.model, t: new Date().toISOString() };
+    saveStore(f.root, 'sum');
+    f.hay = null;
+    running.delete(f.path);
+    toast('✦ Zusammenfassung fertig: ' + esc(r.title));
+  } catch (e) {
+    running.delete(f.path);
+    const why = !Anthropic ? 'Claude-Bibliothek nicht ladbar (offline?).'
+      : e instanceof Anthropic.AuthenticationError ? 'API-Key ungültig.'
+      : e instanceof Anthropic.PermissionDeniedError ? 'Der Key darf dieses Modell nicht nutzen.'
+      : e instanceof Anthropic.RateLimitError ? 'Zu viele Anfragen – kurz warten.'
+      : e instanceof Anthropic.BadRequestError && /credit|balance/i.test(e.message) ? 'Kein Guthaben mehr auf dem API-Konto.'
+      : e instanceof Anthropic.APIConnectionError ? 'Keine Verbindung zu Claude.'
+      : e.message;
+    toast('✦ Zusammenfassung fehlgeschlagen: ' + esc(why));
+  }
+  for (const p of panes) if (p.pdf?.f === f) renderSum(p);
+  renderList();
+}
+
+// "(S. 6)" in der Zusammenfassung -> Sprung zur PDF-Seite
+function renderSum(pane) {
+  const p = pane.el.querySelector('.sump');
+  if (!p || p.hidden || !pane.pdf) return;
+  const f = pane.pdf.f, s = sumOf(f), busy = running.get(f.path);
+  const body = busy ? `<div class="none"><span class="spin"></span> ${esc(busy)}</div>`
+    : s ? marked.parse(s.summary).replace(/\bS\.\s?(\d+)/g, '<a href="#" data-page="$1">S. $1</a>')
+      + `<p class="muted small">${esc(s.model)} · ${new Date(s.t).toLocaleDateString('de')} · <a href="#" data-a="copy">kopieren</a> · <a href="#" data-a="redo">neu erstellen</a></p>`
+    : `<div class="none">Noch keine Zusammenfassung.<br><br><button class="primary" data-a="make">✦ Mit Claude erstellen</button><br><small>Claude Sonnet 5.5 liest das ganze PDF. Kostet grob 10–20 Cent je Paper.</small></div>`;
+  p.innerHTML = `<div class="annh"><b>✦ Zusammenfassung</b><button class="icon" data-a="close" title="Schließen">${icon('x')}</button></div><div class="annl sumb">${body}</div>`;
+}
+function sumClick(pane, e) {
+  const t = e.target.closest('[data-a], [data-page]');
+  if (!t) return;
+  e.preventDefault();
+  const f = pane.pdf.f, a = t.dataset.a;
+  if (t.dataset.page) pane.pdf.viewer.currentPageNumber = +t.dataset.page;
+  if (a === 'close') pane.el.querySelector('.sump').hidden = true;
+  if (a === 'make' || (a === 'redo' && confirm('Zusammenfassung neu erstellen? Das kostet erneut Guthaben.'))) summarize(f);
+  if (a === 'copy') copy(`**${sumOf(f).title}** ([PDF](${relLink(f)}))\n\n${sumOf(f).summary}`);
+}
+function showSide(pane, cls, on) {
+  for (const s of pane.el.querySelectorAll('.annp')) s.hidden = !(on ?? s.hidden) || !s.classList.contains(cls);
+  renderPanel(pane); renderSum(pane);
+}
+
+// Lesemodus: 1 Zusammenfassung -> 2 Abstract -> 3 Fazit -> 4 ganzes Paper
+const STEPS = ['Zusammenfassung', 'Abstract', 'Fazit', 'Ganzes Paper'];
+const rmKey = f => 'rm|' + roots[f.root].name + '/' + f.rel;
+function readMode(pane, step) {
+  const f = pane.pdf?.f, bar = pane.el.querySelector('.rmbar');
+  if (!f || !bar) return;
+  step = Math.max(0, Math.min(3, step ?? +(localStorage[rmKey(f)] || 0)));
+  localStorage[rmKey(f)] = step;
+  bar.hidden = false;
+  bar.innerHTML = '<b>Lesemodus</b>' + STEPS.map((s, i) => `<button data-s="${i}" title="${s}" class="${i === step ? 'on' : i < step ? 'done' : ''}">${i < step ? '✓' : i + 1}${i === step ? ' ' + s : ''}</button>`).join('<span class="arr">›</span>')
+    + `<span class="sp"></span>${step < 3 ? `<button class="primary" data-s="${step + 1}" title="Weiter: ${STEPS[step + 1]}">Weiter →</button>` : ''}<button class="icon" data-s="x" title="Lesemodus schließen">${icon('x')}</button>`;
+  bar.onclick = e => { const s = e.target.closest('[data-s]')?.dataset.s; if (s === 'x') bar.hidden = true; else if (s) readMode(pane, +s); };
+  if (step === 0) { showSide(pane, 'sump', true); if (!sumOf(f) && !running.has(f.path)) summarize(f); return; }
+  showSide(pane, 'sump', false);
+  if (step === 3) { pane.pdf.viewer.currentPageNumber = 1; return toast('Jetzt das ganze Paper lesen – Wichtiges markieren und mit ✎ kommentieren.'); }
+  goSection(pane, step === 1 ? 'abstract' : 'conclusion');
+}
+async function goSection(pane, which) {
+  const f = pane.pdf.f;
+  let s = sumOf(f)?.[which];
+  if (!s?.page) { // ohne Zusammenfassung: Überschrift im Text suchen
+    const { s: txt, starts } = await fullText(f);
+    const re = which === 'abstract' ? /\b(abstract|zusammenfassung|kurzfassung)\b/ : /\b(conclusions?|concluding remarks|fazit|schlussfolgerung\w*|discussion)\b/g;
+    const at = which === 'abstract' ? txt.search(re) : [...txt.matchAll(re)].at(-1)?.index ?? -1;
+    if (at < 0) return toast(`${which === 'abstract' ? 'Abstract' : 'Fazit'} nicht gefunden – bitte selbst blättern.`);
+    s = { page: starts.findLastIndex(x => x <= at) + 1, heading: txt.slice(at).split(' ')[0] };
+  }
+  const viewer = pane.pdf.viewer;
+  viewer.currentPageNumber = s.page;
+  // Überschrift im Textlayer markieren, sobald die Seite gezeichnet ist
+  const want = [qn(s.heading), qn(s.first_words || '').split(' ').slice(0, 4).join(' ')].filter(x => x.length > 2);
+  for (let i = 0; i < 20; i++) {
+    const spans = [...(viewer.getPageView(s.page - 1)?.div.querySelectorAll('.textLayer span') || [])];
+    const hit = want.map(w => spans.find(sp => qn(sp.textContent).startsWith(w.slice(0, 30)) || (w.length < 30 && qn(sp.textContent) === w))).find(Boolean);
+    if (hit) { hit.scrollIntoView({ block: 'start' }); pane.el.querySelector('.vc').scrollTop -= 40; hit.classList.add('flashspan'); setTimeout(() => hit.classList.remove('flashspan'), 4000); return; }
+    await new Promise(r => setTimeout(r, 250));
+  }
+}
+
+// Key-Dialog
+function openAi(msg) {
+  $('focus').hidden = $('help').hidden = true;
+  $('aimsg').textContent = msg || '';
+  $('aikey').value = '';
+  $('aikey').placeholder = localStorage.claudeKey ? 'gespeichert: …' + localStorage.claudeKey.slice(-4) : 'sk-ant-…';
+  $('ai').hidden = false;
+}
+$('aibtn').onclick = () => $('ai').hidden ? openAi() : $('ai').hidden = true;
+$('aix').onclick = () => $('ai').hidden = true;
+$('aisave').onclick = async () => {
+  const k = $('aikey').value.trim();
+  if (k) localStorage.claudeKey = k;
+  if (!localStorage.claudeKey) return $('aimsg').textContent = 'Bitte einen Key einfügen.';
+  $('aimsg').textContent = 'Prüfe Key …';
+  try {
+    await (await aiClient()).models.retrieve(AI_MODEL); // kostenlos
+    $('aimsg').textContent = '✓ Key funktioniert. Zusammenfassungen: Knopf ✦ in der PDF-Spalte.';
+    aiLabel();
+  } catch (e) {
+    $('aimsg').textContent = '✗ ' + (e.status === 401 ? 'Key ungültig.' : e.message);
+  }
+};
+$('aidel').onclick = () => { localStorage.removeItem('claudeKey'); $('aimsg').textContent = 'Key entfernt.'; aiLabel(); };
+const aiLabel = () => $('aibtn').classList.toggle('ok', !!localStorage.claudeKey);
+aiLabel();
+
+// --- Fokusmodus ---
+// Programm-Sperre über den Windows-Helfer (helper/ im Repo), Musik über Spotify.
+const HELPER = 'http://127.0.0.1:47811';
+const fset = Object.assign({ min: 50, mode: 'block', apps: [], playlist: '', spotifyId: '' }, JSON.parse(localStorage.focus || '{}'));
+const saveFset = () => localStorage.focus = JSON.stringify(fset);
+const brands = navigator.userAgentData?.brands.map(b => b.brand).join(' ') || navigator.userAgent;
+const BROWSER = /Opera|OPR/.test(brands) ? 'opera.exe' : /Edg/.test(brands) ? 'msedge.exe' : /Brave/.test(brands) ? 'brave.exe' : 'chrome.exe';
+let focusEnd = +localStorage.focusEnd || 0, focusTimer;
+
+async function helper(path, body) {
+  try {
+    const r = await fetch(HELPER + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    return r.ok ? await r.json() : null;
+  } catch { return null; } // Helfer läuft nicht
+}
+const helperOn = () => helper('/state', { active: true, mode: fset.mode, apps: fset.apps, browser: BROWSER, music: !!fset.playlist, label: 'Fokus', endsAt: focusEnd, overlay: 'br' });
+
+function renderApps() {
+  $('fapps').innerHTML = fset.apps.map((a, i) => `<span class="chip">${esc(a)}<button class="icon" data-i="${i}" title="Entfernen">${icon('x')}</button></span>`).join('')
+    || `<span class="muted small">${fset.mode === 'allow' ? 'Nur Browser und Windows-Grundfunktionen erlaubt.' : 'Noch keine Programme gesperrt.'}</span>`;
+}
+$('fapps').onclick = e => { const i = e.target.closest('[data-i]')?.dataset.i; if (i != null) { fset.apps.splice(+i, 1); saveFset(); renderApps(); } };
+const addApp = () => {
+  let a = $('fapp').value.trim().toLowerCase();
+  if (!a) return;
+  if (!a.endsWith('.exe')) a += '.exe';
+  if (!fset.apps.includes(a)) fset.apps.push(a);
+  $('fapp').value = ''; saveFset(); renderApps();
+};
+$('faddapp').onclick = addApp;
+$('fapp').onkeydown = e => { if (e.key === 'Enter') addApp(); };
+$('fmode').onchange = () => { fset.mode = $('fmode').value; saveFset(); renderApps(); };
+for (const b of document.querySelectorAll('[data-min]')) b.onclick = () => $('fmin').value = b.dataset.min;
+
+async function openFocus() {
+  $('ai').hidden = $('help').hidden = true;
+  $('focus').hidden = false;
+  const on = focusEnd > Date.now();
+  $('frun').hidden = !on; $('fset').hidden = on;
+  if (on) return;
+  $('fmin').value = fset.min; $('fmode').value = fset.mode; $('fplaylist').value = fset.playlist; $('fspid').value = fset.spotifyId;
+  $('fredirect').textContent = SP_REDIRECT;
+  renderApps(); spLabel();
+  const st = await helper('/status');
+  $('fhelper').innerHTML = st ? '<span class="okc">●</span> Helfer läuft – Programme werden gesperrt.'
+    : '<span class="bad">○</span> Helfer läuft nicht: Die Programm-Sperre braucht ein kleines Windows-Programm. <a href="https://github.com/A-Mazeing/paper-md-reader/tree/main/helper" target="_blank">Anleitung</a>';
+  const apps = st ? await helper('/apps') : null; // laufende Programme als Vorschläge
+  $('fappl').innerHTML = (apps || []).filter(a => !/^(applicationframehost|explorer|textinputhost|systemsettings|taskmgr|reader-fokus-helper)\.exe$/.test(a)).map(a => `<option value="${esc(a)}">`).join('');
+}
+$('focusbtn').onclick = () => $('focus').hidden ? openFocus() : $('focus').hidden = true;
+$('focusx').onclick = () => $('focus').hidden = true;
+$('fstart').onclick = async () => {
+  fset.min = Math.max(1, Math.min(600, +$('fmin').value || 50));
+  fset.playlist = $('fplaylist').value.trim(); fset.spotifyId = $('fspid').value.trim();
+  saveFset();
+  focusEnd = Date.now() + fset.min * 60000;
+  localStorage.focusEnd = focusEnd;
+  $('focus').hidden = true;
+  tickFocus();
+  const ok = await helperOn();
+  toast(`◎ Fokus für ${fset.min} Minute${fset.min === 1 ? '' : 'n'}` + (ok ? ' – Programm-Sperre aktiv.' : fset.apps.length || fset.mode === 'allow' ? ' – <b>ohne</b> Programm-Sperre (Helfer läuft nicht).' : '.'));
+  if (fset.playlist) playSpotify();
+};
+$('fstop').onclick = () => confirm('Fokus jetzt beenden?') && stopFocus(false);
+
+function stopFocus(done) {
+  focusEnd = 0; localStorage.removeItem('focusEnd');
+  clearInterval(focusTimer); tickFocus();
+  helper('/state', { active: false });
+  if (fset.playlist && sp.refresh) spApi('PUT', '/me/player/pause').catch(() => {});
+  $('focus').hidden = true;
+  if (done) {
+    toast('◎ Fokuszeit vorbei – gönn dir eine Pause!', true);
+    try { const c = new AudioContext(), o = c.createOscillator(); o.frequency.value = 660; o.connect(c.destination); o.start(); o.stop(c.currentTime + 0.4); } catch { /* ohne Ton */ }
+  } else toast('Fokus beendet.');
+}
+function tickFocus() {
+  clearInterval(focusTimer);
+  const b = $('focusbtn'), draw = () => {
+    const left = focusEnd - Date.now();
+    if (focusEnd && left <= 0) return stopFocus(true);
+    b.classList.toggle('on', !!focusEnd);
+    b.lastChild.textContent = focusEnd ? ` ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : 'Fokus';
+    if (focusEnd) { const m = Math.ceil(left / 60000); $('fleft').textContent = `Noch ${m} Minute${m === 1 ? '' : 'n'}.`; }
+  };
+  draw();
+  if (focusEnd) focusTimer = setInterval(draw, 1000);
+}
+if (focusEnd > Date.now()) { tickFocus(); helperOn(); } // nach dem Neuladen weiterlaufen lassen
+else if (focusEnd) stopFocus(true);
+
+// Spotify: mit Client-ID (eigene App auf developer.spotify.com) startet die Playlist direkt (Spotify Premium nötig),
+// sonst öffnet sich nur die Playlist in der Spotify-App.
+const SP_REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
+let sp = JSON.parse(localStorage.spotify || '{}');
+const spLabel = () => $('fspstate').textContent = sp.refresh ? '✓ verbunden' : '';
+const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+$('fspconnect').onclick = async () => {
+  fset.spotifyId = $('fspid').value.trim(); fset.playlist = $('fplaylist').value.trim(); saveFset();
+  if (!fset.spotifyId) return toast('Erst die Client-ID deiner Spotify-App eintragen.');
+  const verifier = rnd(64), state = rnd(16);
+  const challenge = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  sessionStorage.spVerifier = verifier; sessionStorage.spState = state;
+  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+    client_id: fset.spotifyId, response_type: 'code', redirect_uri: SP_REDIRECT, state,
+    code_challenge_method: 'S256', code_challenge: challenge, scope: 'user-modify-playback-state user-read-playback-state',
+  });
+};
+async function spToken(params) {
+  const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: fset.spotifyId, ...params }) });
+  if (!r.ok) { sp = {}; localStorage.removeItem('spotify'); throw new Error('Spotify-Anmeldung abgelaufen – im Fokus-Dialog neu verbinden.'); }
+  const j = await r.json();
+  sp = { access: j.access_token, refresh: j.refresh_token || sp.refresh, exp: Date.now() + (j.expires_in - 60) * 1000 };
+  localStorage.spotify = JSON.stringify(sp);
+}
+async function spApi(method, path, body) {
+  if (!sp.exp || sp.exp < Date.now()) await spToken({ grant_type: 'refresh_token', refresh_token: sp.refresh });
+  return fetch('https://api.spotify.com/v1' + path, { method, headers: { Authorization: 'Bearer ' + sp.access, ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) });
+}
+async function playSpotify() {
+  const id = fset.playlist.match(/playlist[/:]([A-Za-z0-9]+)/)?.[1];
+  if (!id) return toast('Spotify-Link nicht erkannt. Erwartet: https://open.spotify.com/playlist/…');
+  const uri = 'spotify:playlist:' + id;
+  if (!sp.refresh) { location.href = uri; return; } // öffnet die Playlist in der Spotify-App
+  try {
+    let dev;
+    for (let i = 0; i < 10 && !dev; i++) {
+      const { devices = [] } = await (await spApi('GET', '/me/player/devices')).json();
+      dev = devices.find(d => d.is_active) || devices.find(d => d.type === 'Computer') || devices[0];
+      if (!dev && i === 0) location.href = uri; // Spotify-App starten
+      if (!dev) await new Promise(r => setTimeout(r, 1500));
+    }
+    if (!dev) return toast('Spotify nicht gefunden – App öffnen und Fokus neu starten.');
+    const r = await spApi('PUT', '/me/player/play?device_id=' + dev.id, { context_uri: uri });
+    toast(r.ok ? '♫ Work-Playlist läuft.' : r.status === 403 ? 'Spotify erlaubt das Starten nur mit Premium.' : 'Spotify-Fehler ' + r.status);
+  } catch (e) { toast(esc(e.message)); }
+}
+// Rückkehr von der Spotify-Anmeldung
+{
+  const q = new URLSearchParams(location.search);
+  if (q.get('state') && q.get('state') === sessionStorage.spState) {
+    history.replaceState(null, '', SP_REDIRECT);
+    if (q.get('code')) spToken({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: SP_REDIRECT, code_verifier: sessionStorage.spVerifier })
+      .then(() => toast('♫ Spotify verbunden – die Playlist startet mit dem Fokus.'), e => toast(esc(e.message)));
+    else toast('Spotify-Verbindung abgebrochen.');
+  }
+}
 </script>
 </body>
 </html>
