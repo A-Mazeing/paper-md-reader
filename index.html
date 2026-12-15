@@ -83,6 +83,15 @@
   .chip { display: inline-flex; align-items: center; gap: 2px; background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 1px 2px 1px 9px; font-size: 12px; margin: 0 4px 4px 0; }
   .chip .icon { padding: 2px; }
   #focus { width: 440px; }
+  #fkind { display: flex; } #fkind button { flex: 1; } #fkind button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  #fend { color: var(--accent); }
+  #fplayer { display: grid; grid-template-columns: 44px 1fr auto auto auto; gap: 4px 6px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+  #fplayer img { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; }
+  #fplayer .pmeta { display: flex; flex-direction: column; min-width: 0; } #fplayer .pmeta > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #fplayer button { width: 30px; height: 30px; padding: 0; border-radius: 50%; }
+  #fvol { grid-column: 1 / -1; width: 100%; }
+  .steps { margin: 6px 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+  .steps code { word-break: break-all; }
   .appgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
   .appgrid .app, .appgrid .pl { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 11.5px; min-width: 0; }
   .appgrid img, .appgrid .ph { width: 32px; height: 32px; border-radius: 7px; object-fit: cover; }
@@ -217,6 +226,12 @@
   #gate input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   #gate button { justify-content: center; padding: 8px; }
   #pwerr { color: var(--pdf); font-size: 13px; min-height: 1em; }
+  .note .q { background: color-mix(in srgb, var(--accent) 7%, transparent); border-radius: 3px; }
+  .qb { font: 650 10.5px/1.2 system-ui, sans-serif; padding: 1px 5px; margin-left: 3px; border: 0; border-radius: 9px; cursor: pointer; vertical-align: 1px; background: var(--soft); color: var(--muted); }
+  .qb.ok { color: #2f9e44; background: rgba(47,158,68,.12); }
+  .qb.page, .qb.part { color: #b07800; background: rgba(230,170,20,.2); }
+  .qb.miss { color: var(--pdf); background: color-mix(in srgb, var(--pdf) 13%, transparent); }
+  .pt .qpill.okp { color: #2f9e44; } .pt .qpill.warn { color: #b07800; border-color: rgba(230,170,20,.6); }
 </style>
 <script>
 // Farbschema vor dem ersten Zeichnen setzen (kein Aufblitzen); Standard folgt dem System
@@ -289,13 +304,24 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
   <div class="annh"><b>◎ Fokusmodus</b><button class="icon" id="focusx" title="Schließen"><svg><use href="#i-x"/></svg></button></div>
   <div class="popb" id="frun" hidden>
     <span id="fleft"></span>
+    <span class="muted small" id="fphase"></span>
+    <div id="fplayer" hidden>
+      <img id="fpcover" alt="">
+      <div class="pmeta"><b id="fptitle"></b><span class="muted small" id="fpartist"></span></div>
+      <button data-sp="previous" title="Vorheriger Titel">⏮</button><button data-sp="toggle" id="fptoggle" title="Pause / Weiter">⏸</button><button data-sp="next" title="Nächster Titel">⏭</button>
+      <input id="fvol" type="range" min="0" max="100" title="Lautstärke">
+    </div>
     <span class="muted small" id="ftoday2"></span>
     <span class="muted small">Gesperrte Programme werden minimiert, sobald sie nach vorne kommen. Die Zeit läuft im Helfer weiter, auch wenn du diesen Tab schließt.</span>
-    <div class="row"><button id="fmore">+ 10 Minuten</button><button id="fstop">Fokus beenden</button></div>
+    <div class="row"><button id="fskip" hidden>Pause überspringen</button><button id="fmore">+ 10 Minuten</button><button id="fstop">Fokus beenden</button></div>
   </div>
   <div class="popb" id="fset">
     <label>Dauer</label>
-    <div class="row"><input id="fmin" type="number" min="1" max="600" style="max-width:80px"> Minuten <button data-min="25">25</button><button data-min="50">50</button><button data-min="90">90</button></div>
+    <div class="seg" id="fkind"><button data-k="min">Minuten</button><button data-k="until">Bis Uhrzeit</button><button data-k="pomo">Intervalle</button></div>
+    <div class="row" data-kind="min"><input id="fmin" type="number" min="1" max="600" style="max-width:80px"> Minuten <button data-min="25">25</button><button data-min="50">50</button><button data-min="90">90</button></div>
+    <div class="row" data-kind="until">bis <input id="funtil" type="time"> Uhr</div>
+    <div class="row" data-kind="pomo"><input id="fwork" type="number" min="5" max="180" style="max-width:62px"> min Arbeit · <input id="fbrk" type="number" min="1" max="60" style="max-width:56px"> min Pause · <input id="frounds" type="number" min="1" max="12" style="max-width:52px"> Runden</div>
+    <span class="small" id="fend"></span>
     <span class="muted small" id="ftoday"></span>
     <label>Programme</label>
     <select id="fmode"><option value="block">Angetippte Programme sperren</option><option value="allow">Nur angetippte Programme erlauben</option></select>
@@ -304,14 +330,19 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
     <div class="row"><input id="fapp" placeholder="Nicht offen? Name eingeben, z. B. discord.exe"><button id="faddapp">Hinzufügen</button></div>
     <span class="small" id="fhelper"></span>
     <label>Musik <span id="fspstate" class="okc small"></span></label>
+    <input id="fplq" placeholder="Playlist suchen …" hidden>
     <div id="fpl" class="appgrid pls"></div>
-    <input id="fplaylist" placeholder="Spotify-Link der Playlist (Teilen → Link kopieren)">
+    <div class="row"><input id="fplaylist" placeholder="Spotify-Link der Playlist (Teilen → Link kopieren)" style="flex:1"><span class="small"><input type="checkbox" id="fshuffle"> <span>Zufällig</span></span></div>
     <details id="fspsetup">
-      <summary>Mit Spotify verbinden: Playlists auswählen und automatisch abspielen (Premium)</summary>
-      <div class="popb" style="padding:8px 0 0">
-        <span class="small">Ohne Verbindung öffnet sich beim Start nur die Playlist in Spotify. Einmalig: auf <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com</a> eine App anlegen (Web API), als Redirect URI <code id="fredirect"></code> eintragen und die Client-ID hier einfügen.</span>
-        <div class="row"><input id="fspid" placeholder="Client-ID"><button id="fspconnect" class="primary">Verbinden</button></div>
-      </div>
+      <summary>Mit Spotify verbinden: Playlist antippen, Musik startet von selbst (Premium)</summary>
+      <ol class="small steps">
+        <li><a href="https://developer.spotify.com/dashboard" target="_blank">Spotify-Dashboard</a> öffnen, mit deinem Spotify-Konto anmelden, <b>Create app</b>.</li>
+        <li>Name und Beschreibung beliebig. Bei <b>Redirect URIs</b> genau diese Adresse eintragen und <b>Add</b> klicken:<br><code id="fredirect"></code> <button id="fcopyredir">Kopieren</button></li>
+        <li>Bei <b>Which API/SDKs</b> „Web API“ ankreuzen, Bedingungen bestätigen, <b>Save</b>.</li>
+        <li>Unter <b>Settings</b> die <b>Client ID</b> kopieren und hier einfügen:</li>
+      </ol>
+      <div class="row"><input id="fspid" placeholder="Client-ID (32 Zeichen)" style="flex:1"><button id="fspconnect" class="primary">Verbinden</button></div>
+      <span class="small muted">Ohne Verbindung öffnet „Fokus starten“ nur die Playlist in der Spotify-App. Zeigt Spotify „Invalid redirect URI“, weicht die Adresse aus Schritt 2 ab.</span>
     </details>
     <div class="row"><button id="fstart" class="primary">◎ Fokus starten</button></div>
   </div>
@@ -321,7 +352,7 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
   <dl>
     <dt>Ordner</dt><dd><b>Links</b> = deine Notizen, <b>Rechts</b> = Ordner mit den Papers (optional). ↻ öffnet die zuletzt benutzten wieder.</dd>
     <dt>Liste</dt><dd>Suche (Taste <kbd>/</kbd>) durchsucht Notizen im Volltext, PDFs nach Titel, Autor, ersten Seiten und deinen Markierungen. Abschnitte lassen sich einklappen.</dd>
-    <dt>Notizen</dt><dd>PDF-Link anklicken → PDF öffnet sich daneben auf der Seite (<kbd>Strg</kbd>+Klick: neue Spalte). Zitat markieren → <b>❝ Zitat prüfen</b> sucht den Wortlaut im PDF. Rot unterstrichene Links führen ins Leere.</dd>
+    <dt>Notizen</dt><dd>PDF-Link anklicken → PDF öffnet sich daneben auf der Seite (<kbd>Strg</kbd>+Klick: neue Spalte). Zitate in „…“ werden beim Öffnen automatisch im verlinkten PDF gesucht: <b>✓</b> wörtlich, <b>S.≠</b> andere Seite, <b>≈</b> teilweise, <b>✗</b> nicht gefunden, <b>Ü?</b> wohl übersetzt. Marker oder Link anklicken → das Zitat leuchtet im PDF gelb auf. Für Zitate ohne Anführungszeichen: Text markieren → <b>❝ Markiertes prüfen</b>. Rot unterstrichene Links führen ins Leere.</dd>
     <dt>PDFs</dt><dd>Text auswählen → Farbe, <b>✎ Notiz</b> oder <b>⧉ Zitat</b>. <b>✎</b> oben zeigt alle Markierungen und kopiert sie als Markdown mit Seitenlinks. <b>↩</b> zeigt, wo du das Paper zitierst.</dd>
     <dt>Claude</dt><dd><b>✦ Claude</b> oben: API-Key eintragen. In der PDF-Spalte erstellt <b>✦</b> eine Zusammenfassung; <b>▶ Lesemodus</b> führt durch Zusammenfassung → Abstract → Fazit → ganzes Paper.</dd>
     <dt>Fokus</dt><dd><b>◎ Fokus</b>: Zeit einstellen, Programme sperren oder nur bestimmte erlauben (braucht den Windows-Helfer), Spotify-Playlist starten.</dd>
@@ -607,7 +638,9 @@ function resolve(fromPath, href) {
 }
 const isLocal = href => href && !/^(https?:|mailto:|#)/i.test(href);
 
-function onLink(e, pane) {
+async function onLink(e, pane) {
+  const qb = e.target.closest('.qb');
+  if (qb) return quoteBadge(pane, qb);
   const a = e.target.closest('a');
   if (!a || !pane.path) return;
   const href = a.getAttribute('href') || '';
@@ -616,7 +649,9 @@ function onLink(e, pane) {
   const f = resolve(pane.path, href);
   if (!f) return toast('Datei nicht gefunden: ' + esc(href));
   if (f.type === 'md') return open(pane, f.path);
-  open(neighbour(pane, e.ctrlKey || e.metaKey), f.path, { page: pageOf(href) });
+  const target = neighbour(pane, e.ctrlKey || e.metaKey), q = quoteFor(pane, a);
+  await open(target, f.path, { page: pageOf(href) });
+  if (q) showQuote(target, f, q, pageOf(href));
 }
 
 async function open(pane, path, { page, term, linkTo } = {}) {
@@ -663,6 +698,7 @@ async function open(pane, path, { page, term, linkTo } = {}) {
   f.text = await (await f.handle.getFile()).text();
   body.innerHTML = '<article class="note">' + marked.parse(f.text.replace(/==([^\n]+?)==/g, '<mark>$1</mark>')) + '</article>';
   body.querySelectorAll('table').forEach(t => t.outerHTML = '<div class="tw">' + t.outerHTML + '</div>');
+  markQuotes(body);
   body.scrollTop = 0;
 
   // Gliederung zum Springen
@@ -676,11 +712,17 @@ async function open(pane, path, { page, term, linkTo } = {}) {
   }
   // Zitat prüfen
   const qb = document.createElement('button');
-  qb.textContent = '❝ Zitat im PDF prüfen';
+  qb.textContent = '❝ Markiertes prüfen';
   qb.title = 'Zitat in der Notiz markieren, dann klicken: sucht den Wortlaut im verlinkten PDF und springt zur Fundseite';
   qb.onmousedown = e => e.preventDefault(); // Markierung nicht verlieren
   qb.onclick = () => checkQuote(pane);
   pt.append(qb);
+  const qp = document.createElement('button');
+  qp.className = 'qpill'; qp.hidden = true;
+  let qi = 0;
+  qp.onclick = () => { const bad = [...body.querySelectorAll('.qb.page, .qb.part, .qb.miss')]; bad[qi++ % bad.length]?.scrollIntoView({ block: 'center' }); };
+  pt.append(qp);
+  autoCheck(pane);
   // Links prüfen: fehlende Dateien und Seiten jenseits des PDF-Endes rot markieren
   const bad = [];
   for (const a of body.querySelectorAll('a[href]')) {
@@ -939,24 +981,26 @@ const copy = t => navigator.clipboard.writeText(t).then(() => toast('In die Zwis
 // --- Zitat prüfen ---
 const fullTexts = new Map(); // PDF-Pfad -> {s: normalisierter Volltext, starts: Seitenanfänge}
 const qn = s => norm(s).replace(/-\s+/g, '').replace(/[^a-z0-9ß]+/g, ' ').trim();
-async function fullText(f) {
-  if (fullTexts.has(f.path)) return fullTexts.get(f.path);
+function fullText(f, quiet) {
+  if (!fullTexts.has(f.path)) fullTexts.set(f.path, readText(f, quiet).catch(e => { fullTexts.delete(f.path); throw e; }));
+  return fullTexts.get(f.path);
+}
+async function readText(f, quiet) {
   const doc = await (await getPdfjs()).getDocument({ data: new Uint8Array(await (await f.handle.getFile()).arrayBuffer()) }).promise;
-  let s = ''; const starts = [];
+  let s = '', ns = ''; const starts = [], nstarts = [];
   for (let p = 1; p <= doc.numPages; p++) {
-    if (p % 10 === 1) toast(`Lese ${esc(label(f))} … Seite ${p} / ${doc.numPages}`, true);
-    starts.push(s.length);
-    s += qn((await (await doc.getPage(p)).getTextContent()).items.map(it => it.str).join(' ')) + ' ';
+    if (!quiet && p % 10 === 1) toast(`Lese ${esc(label(f))} … Seite ${p} / ${doc.numPages}`, true);
+    starts.push(s.length); nstarts.push(ns.length);
+    const t = qn((await (await doc.getPage(p)).getTextContent()).items.map(it => it.str).join(' '));
+    s += t + ' '; ns += t.replace(/ /g, '');
   }
   doc.destroy();
-  const r = { s, starts };
-  fullTexts.set(f.path, r);
-  return r;
+  return { s, starts, ns, nstarts };
 }
 async function checkQuote(pane) {
   const sel = getSelection(), txt = sel.toString().trim();
   const body = pane.el.querySelector('.pb');
-  if (txt.length < 10 || !body.contains(sel.anchorNode)) return toast('Erst ein Zitat in der Notiz markieren (ein paar Wörter reichen), dann auf „Zitat im PDF prüfen“ klicken.');
+  if (txt.length < 10 || !body.contains(sel.anchorNode)) return toast('Erst ein Zitat in der Notiz markieren (ein paar Wörter reichen), dann auf „❝ Markiertes prüfen“ klicken.');
   // Welches PDF? Link im selben Absatz/Listenpunkt, sonst der letzte PDF-Link davor, sonst ein offenes PDF
   const node = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
   const links = el => [...(el?.querySelectorAll('a[href]') || [])].filter(a => resolve(pane.path, a.getAttribute('href'))?.type === 'pdf');
@@ -970,26 +1014,147 @@ async function checkQuote(pane) {
   if (!pdf) return toast('Kein PDF gefunden: Link im selben Absatz setzen oder das PDF in einer Spalte öffnen.');
   const linkPage = a && resolve(pane.path, a.getAttribute('href')) === pdf ? pageOf(a.getAttribute('href')) : null;
 
-  // längstes Stück zwischen Auslassungen […] suchen; wenn nicht gefunden, Anfang oder Ende
-  const frags = txt.split(/\[…\]|\[\.\.\.\]|…|\.\.\./).map(qn).filter(Boolean).sort((x, y) => y.length - x.length);
-  const needle = frags[0];
-  if (!needle) return;
-  const { s, starts } = await fullText(pdf);
-  let at = s.indexOf(needle), partial = false;
-  if (at < 0) {
-    const w = needle.split(' ');
-    for (const part of [w.slice(0, 7), w.slice(-7)]) if (part.length >= 4 && (at = s.indexOf(part.join(' '))) >= 0) { partial = true; break; }
-  }
-  const name = esc(label(pdf));
-  if (at < 0) return toast(`✗ Wortlaut nicht gefunden in „${name}“.<br><small>Mögliche Gründe: sinngemäß/übersetzt, Tippfehler, gescanntes PDF ohne Text oder anderes PDF gemeint.</small>`);
-  const page = starts.findLastIndex(x => x <= at) + 1;
-  let msg = `${partial ? '≈ Teilweise' : '✓ Wortlaut'} gefunden in „${name}“ auf PDF-Seite <b>${page}</b>.`;
-  if (linkPage && linkPage !== page) msg += `<br>⚠ Dein Link zeigt auf PDF-Seite ${linkPage}.`;
-  else if (linkPage) msg += ' Link-Seite stimmt.';
-  if (partial) msg += '<br><small>Nur Anfang oder Ende passt – Wortlaut genau vergleichen.</small>';
-  toast(msg);
   const target = panes.find(p => p !== pane && p.path === pdf.path) || neighbour(pane);
-  open(target, pdf.path, { page });
+  await open(target, pdf.path, { page: linkPage || undefined });
+  showQuote(target, pdf, txt, linkPage, true);
+}
+
+// --- Zitate: im PDF zeigen und automatisch prüfen ---
+// Zitate in der Notiz = Text in „…“, “…” oder "…" mit mindestens 4 Wörtern; zugehöriges PDF = Link im selben Absatz/Listenpunkt.
+const QUOTE_RE = /„([^“„\n]{12,}?)“|“([^”“\n]{12,}?)”|"([^"\n]{12,}?)"/g;
+const ELLIPSIS = /\[…\]|\[\.\.\.\]|…|\.\.\./;
+const needleOf = t => t.split(ELLIPSIS).map(qn).filter(Boolean).sort((x, y) => y.length - x.length)[0] || '';
+function markQuotes(body) {
+  const w = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('code, pre, a, .q') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const nodes = [];
+  for (let n; (n = w.nextNode());) nodes.push(n);
+  for (const n of nodes) {
+    const parts = [];
+    for (const m of n.data.matchAll(QUOTE_RE)) {
+      const t = m[1] || m[2] || m[3];
+      if (needleOf(t).split(' ').length >= 4 && !/\.pdf$/i.test(t.trim())) parts.push([m.index, m.index + m[0].length, t]);
+    }
+    if (!parts.length) continue;
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    for (const [a, b, t] of parts) {
+      frag.append(n.data.slice(last, a));
+      const q = document.createElement('span');
+      q.className = 'q'; q.dataset.q = t; q.textContent = n.data.slice(a, b);
+      frag.append(q); last = b;
+    }
+    frag.append(n.data.slice(last));
+    n.replaceWith(frag);
+  }
+}
+const pdfLinks = (pane, root) => [...root.querySelectorAll('a[href]')].filter(a => isLocal(a.getAttribute('href')) && /\.pdf(#|$)/i.test(a.getAttribute('href')));
+const isBefore = (x, q) => x.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING;
+// PDF-Link zu einem Zitat: letzter Link davor im selben Block, sonst erster im Block, sonst letzter davor in der Notiz
+function linkFor(pane, q) {
+  const body = pane.el.querySelector('.pb'), inBlock = pdfLinks(pane, q.closest('li, p, td, blockquote') || body);
+  return inBlock.filter(a => isBefore(a, q)).pop() || inBlock[0] || pdfLinks(pane, body).filter(a => isBefore(a, q)).pop();
+}
+// Zitat zu einem angeklickten Link
+function quoteFor(pane, a) {
+  const block = a.closest('li, p, td, blockquote');
+  return block && [...block.querySelectorAll('.q')].find(q => linkFor(pane, q) === a)?.dataset.q;
+}
+
+// Wo steht der Wortlaut im PDF? Bevorzugt die Seite, auf die der Link zeigt.
+async function locate(pdf, txt, linkPage, quiet) {
+  const needle = needleOf(txt);
+  if (!needle) return null;
+  const { ns: s, nstarts: starts } = await fullText(pdf, quiet);
+  const pageAt = i => starts.findLastIndex(x => x <= i) + 1;
+  const all = n => { const r = []; n = n.replace(/ /g, ''); for (let i = s.indexOf(n); i >= 0 && r.length < 50; i = s.indexOf(n, i + 1)) r.push(i); return r; };
+  let hits = all(needle), partial = false;
+  if (!hits.length) {
+    const w = needle.split(' ');
+    for (const part of [w.slice(0, 7), w.slice(-7)]) if (part.length >= 4 && (hits = all(part.join(' '))).length) { partial = true; break; }
+  }
+  if (!hits.length) return { found: false };
+  const pages = [...new Set(hits.map(pageAt))];
+  return { found: true, partial, page: linkPage && pages.includes(linkPage) ? linkPage : pages[0], pages };
+}
+
+// Wortlaut im Textlayer einer Seite gelb hinterlegen; false, wenn er dort nicht steht
+async function flashPhrase(pane, page, txt) {
+  const needle = needleOf(txt).replace(/ /g, ''), want = needle.slice(0, 60);
+  for (let i = 0; i < 30; i++) {
+    const pv = pane.pdf?.viewer.getPageView(page - 1);
+    const spans = [...(pv?.div.querySelectorAll('.textLayer span') || [])].filter(s => !s.children.length);
+    if (spans.length) {
+      // ohne Leerzeichen vergleichen: so stören Silbentrennung und Zeilenumbrüche nicht
+      let joined = ''; const at = [];
+      for (const s of spans) { const t = qn(s.textContent).replace(/ /g, ''); if (t) { at.push([joined.length, joined.length + t.length, s]); joined += t; } }
+      const idx = joined.indexOf(want);
+      if (idx < 0) return false;
+      const hit = at.filter(([a, b]) => b > idx && a < idx + needle.length).map(x => x[2]);
+      pane.el.querySelectorAll('.flashspan').forEach(x => x.classList.remove('flashspan'));
+      hit.forEach(s => s.classList.add('flashspan'));
+      hit[0]?.scrollIntoView({ block: 'center' });
+      setTimeout(() => hit.forEach(s => s.classList.remove('flashspan')), 8000);
+      return true;
+    }
+    await new Promise(r => setTimeout(r, 200));
+  }
+  return false;
+}
+// PDF ist offen: Zitat auf der Link-Seite zeigen, sonst die richtige Seite suchen. loud = auch Erfolg melden.
+async function showQuote(pane, f, txt, page, loud) {
+  for (let i = 0; i < 40 && !pane.pdf?.viewer.pagesCount; i++) await new Promise(r => setTimeout(r, 200));
+  if (!pane.pdf) return;
+  if (page && await flashPhrase(pane, page, txt)) return loud && toast(`✓ Wortlaut auf PDF-S. <b>${page}</b> gefunden – Link stimmt.`);
+  const r = await locate(f, txt, page, !loud);
+  if (!r?.found) return toast(`✗ Zitat steht nicht wörtlich in „${esc(label(f))}“` + (page ? ` (Link: S. ${page})` : '') + '.<br><small>Übersetzt, sinngemäß, Tippfehler oder gescanntes PDF ohne Text?</small>');
+  if (page && r.page !== page) toast(`⚠ Das Zitat steht auf PDF-S. <b>${r.page}</b>, dein Link zeigt auf S. ${page}.`);
+  else if (r.partial) toast(`≈ Nur teilweise gefunden (PDF-S. ${r.page}) – Wortlaut genau vergleichen.`);
+  else if (loud) toast(`✓ Wortlaut gefunden auf PDF-S. <b>${r.page}</b>.`);
+  pane.pdf.viewer.currentPageNumber = r.page;
+  flashPhrase(pane, r.page, txt);
+}
+
+// Auto-Prüfung: alle Zitate einer Notiz gegen ihre PDFs, mit Marker hinter jedem Zitat
+const QST = {
+  ok: ['✓', 'Wörtlich gefunden'], page: ['S.≠', 'Andere Seite als im Link'], part: ['≈', 'Nur teilweise gefunden'],
+  miss: ['✗', 'Nicht gefunden'], trans: ['Ü?', 'Nicht wörtlich – übersetzt/sinngemäß?'], none: ['?', 'Kein PDF zum Prüfen'],
+};
+const looksGerman = t => /[äöüß]|\b(und|der|die|das|nicht|ist|wird|eine?|sind|werden|wer|wie|was|wonach|nach|mit|auf|sich|auch|noch|nur|wenn|dass)\b/i.test(t);
+async function autoCheck(pane) {
+  const path = pane.path, body = pane.el.querySelector('.pb'), pill = pane.el.querySelector('.qpill');
+  const qs = [...body.querySelectorAll('.q')];
+  if (!pill) return;
+  pill.hidden = !qs.length;
+  if (!qs.length) return;
+  const n = {};
+  for (const [i, q] of qs.entries()) {
+    if (pane.path !== path || !body.contains(q)) return; // inzwischen andere Datei
+    pill.textContent = `❝ prüfe ${i + 1}/${qs.length} …`;
+    const a = linkFor(pane, q), pdf = a && resolve(path, a.getAttribute('href')), lp = a && pageOf(a.getAttribute('href'));
+    let st, tip;
+    const r = pdf && await locate(pdf, q.dataset.q, lp, true).catch(() => null);
+    if (!pdf) { st = 'none'; tip = a ? 'Das verlinkte PDF liegt nicht im geöffneten Ordner.' : 'Kein PDF-Link in der Nähe.'; }
+    else if (!r) { st = 'none'; tip = 'PDF nicht lesbar.'; }
+    else if (!r.found) { st = looksGerman(q.dataset.q) ? 'trans' : 'miss'; tip = st === 'trans' ? 'Nicht wörtlich im PDF – übersetzt oder sinngemäß?' : 'Wortlaut nicht im PDF gefunden.'; }
+    else if (lp && r.page !== lp) { st = 'page'; tip = `Steht auf PDF-S. ${r.page}, dein Link zeigt auf S. ${lp}.`; }
+    else if (r.partial) { st = 'part'; tip = `Nur Anfang oder Ende gefunden (PDF-S. ${r.page}).`; }
+    else { st = 'ok'; tip = `Wörtlich auf PDF-S. ${r.page}${lp ? ' – Link stimmt' : ''}.`; }
+    q.nextElementSibling?.classList.contains('qb') && q.nextElementSibling.remove();
+    q.insertAdjacentHTML('afterend', `<button class="qb ${st}" title="${esc(tip)}${pdf ? ' Klick: im PDF zeigen.' : ''}">${QST[st][0]}</button>`);
+    Object.assign(q.nextElementSibling.dataset, { pdf: pdf?.path || '', page: r?.page || lp || '', link: lp || '' });
+    n[st] = (n[st] || 0) + 1;
+  }
+  const bad = (n.page || 0) + (n.part || 0) + (n.miss || 0);
+  pill.innerHTML = `❝ ${n.ok || 0} ✓` + (bad ? ` · <b>${bad} prüfen</b>` : '') + (n.trans ? ` · ${n.trans} Ü?` : '') + (n.none ? ` · ${n.none} ?` : '');
+  pill.className = 'qpill ' + (bad ? 'warn' : 'okp');
+  pill.title = Object.entries(n).map(([k, v]) => `${v}× ${QST[k][1]}`).join('\n') + (bad ? '\nKlick: zum nächsten Problem springen' : '');
+}
+// Marker anklicken: PDF daneben öffnen, Zitat markieren
+async function quoteBadge(pane, b) {
+  if (!b.dataset.pdf) return toast(b.title);
+  const q = b.previousElementSibling, target = panes.find(p => p !== pane && p.path === b.dataset.pdf) || neighbour(pane);
+  await open(target, b.dataset.pdf, { page: +b.dataset.page || undefined });
+  showQuote(target, files.find(f => f.path === b.dataset.pdf), q.dataset.q, +b.dataset.link || null, true);
 }
 
 addPane(); addPane(); setActive(panes[0]);
@@ -1171,11 +1336,12 @@ aiLabel();
 // --- Fokusmodus ---
 // Programm-Sperre über den Windows-Helfer (helper/ im Repo), Musik über Spotify.
 const HELPER = 'http://127.0.0.1:47811';
-const fset = Object.assign({ min: 50, mode: 'block', apps: [], appInfo: {}, playlist: '', spotifyId: '' }, JSON.parse(localStorage.focus || '{}'));
+const fset = Object.assign({ min: 50, kind: 'min', until: '', work: 25, brk: 5, rounds: 4, mode: 'block', apps: [], appInfo: {}, playlist: '', shuffle: false, spotifyId: '' }, JSON.parse(localStorage.focus || '{}'));
 const saveFset = () => localStorage.focus = JSON.stringify(fset);
 const brands = navigator.userAgentData?.brands.map(b => b.brand).join(' ') || navigator.userAgent;
 const BROWSER = /Opera|OPR/.test(brands) ? 'opera.exe' : /Edg/.test(brands) ? 'msedge.exe' : /Brave/.test(brands) ? 'brave.exe' : 'chrome.exe';
 let focusEnd = +localStorage.focusEnd || 0, focusTimer, openApps = [];
+let plan = JSON.parse(localStorage.focusPlan || 'null'); // Intervalle: { work, brk, rounds, round, phase: 'work' | 'break' }
 
 async function helper(path, body) {
   try {
@@ -1183,7 +1349,7 @@ async function helper(path, body) {
     return r.ok ? await r.json() : null;
   } catch { return null; } // Helfer läuft nicht
 }
-const helperOn = () => helper('/state', { active: true, mode: fset.mode, apps: fset.apps, browser: BROWSER, music: !!fset.playlist, label: 'Fokus', endsAt: focusEnd, overlay: 'br' });
+const helperOn = () => helper('/state', { active: true, mode: fset.mode, apps: fset.apps, browser: BROWSER, music: !!fset.playlist, label: plan ? `Runde ${plan.round}/${plan.rounds}` : 'Fokus', endsAt: focusEnd, overlay: 'br' });
 
 // Programm-Kacheln: laufende Programme + bereits gewählte; Klick wählt an/ab
 const HIDDEN_APPS = /^(systemsettings|textinputhost|reader-fokus-helper)\.exe$/;
@@ -1219,7 +1385,38 @@ const addApp = () => {
 $('faddapp').onclick = addApp;
 $('fapp').onkeydown = e => { if (e.key === 'Enter') addApp(); };
 $('fmode').onchange = () => { fset.mode = $('fmode').value; saveFset(); renderApps(); };
-for (const b of document.querySelectorAll('[data-min]')) b.onclick = () => $('fmin').value = b.dataset.min;
+for (const b of document.querySelectorAll('[data-min]')) b.onclick = () => { $('fmin').value = b.dataset.min; showEnd(); };
+
+// Dauer: feste Minuten, bis zu einer Uhrzeit oder Intervalle (Arbeit/Pause im Wechsel)
+const hhmm = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const fmtMin = m => (m >= 60 ? Math.floor(m / 60) + ' h ' : '') + (m % 60) + ' min';
+const clamp = (v, lo, hi, d) => Math.max(lo, Math.min(hi, Math.round(+v) || d));
+function readDur() {
+  fset.min = clamp($('fmin').value, 1, 600, 50); fset.until = $('funtil').value;
+  fset.work = clamp($('fwork').value, 5, 180, 25); fset.brk = clamp($('fbrk').value, 1, 60, 5); fset.rounds = clamp($('frounds').value, 1, 12, 4);
+}
+function durMins() { // [Minuten der ersten Phase, Minuten bis ganz zum Schluss]
+  if (fset.kind === 'pomo') return [fset.work, fset.rounds * fset.work + (fset.rounds - 1) * fset.brk];
+  if (fset.kind === 'until') {
+    if (!fset.until) return [0, 0];
+    const [h, m] = fset.until.split(':').map(Number), t = new Date();
+    t.setHours(h, m, 0, 0);
+    if (t <= Date.now()) t.setDate(t.getDate() + 1);
+    const n = Math.max(1, Math.round((t - Date.now()) / 60000));
+    return [n, n];
+  }
+  return [fset.min, fset.min];
+}
+function showEnd() {
+  readDur();
+  for (const el of document.querySelectorAll('[data-kind]')) el.hidden = el.dataset.kind !== fset.kind;
+  for (const b of $('fkind').children) b.classList.toggle('on', b.dataset.k === fset.kind);
+  const [, total] = durMins();
+  $('fend').textContent = !total ? 'Uhrzeit wählen.' : `Ende um ${fset.kind === 'until' ? fset.until : hhmm(Date.now() + total * 60000)} Uhr`
+    + (fset.kind === 'pomo' ? ` · ${fset.rounds} × ${fset.work} min, dazwischen ${fset.brk} min Pause` : fset.kind === 'until' ? ` · ${fmtMin(total)}` : '');
+}
+$('fkind').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (k) { fset.kind = k; saveFset(); showEnd(); } };
+for (const id of ['fmin', 'funtil', 'fwork', 'fbrk', 'frounds']) $(id).oninput = showEnd;
 
 // Fokuszeit je Tag (für „heute fokussiert“)
 const today = () => new Date().toLocaleDateString('sv');
@@ -1230,7 +1427,7 @@ function logFocus() {
   const l = flog(); l[today()] = (l[today()] || 0) + Math.max(0, Math.round((Math.min(Date.now(), focusEnd || Date.now()) - start) / 60000));
   localStorage.focusLog = JSON.stringify(l); localStorage.removeItem('focusStart');
 }
-const todayText = () => { const m = flog()[today()] || 0; return m ? `Heute schon ${m >= 60 ? Math.floor(m / 60) + ' h ' : ''}${m % 60} min fokussiert.` : ''; };
+const todayText = () => { const m = flog()[today()] || 0; return m ? `Heute schon ${fmtMin(m)} fokussiert.` : ''; };
 
 async function openFocus() {
   $('ai').hidden = $('help').hidden = true;
@@ -1238,8 +1435,9 @@ async function openFocus() {
   const on = focusEnd > Date.now();
   $('frun').hidden = !on; $('fset').hidden = on;
   $('ftoday').textContent = $('ftoday2').textContent = todayText();
-  if (on) return tickFocus();
-  $('fmin').value = fset.min; $('fmode').value = fset.mode; $('fplaylist').value = fset.playlist; $('fspid').value = fset.spotifyId;
+  if (on) { tickFocus(); return refreshPlayer(); }
+  $('fmin').value = fset.min; $('funtil').value = fset.until; $('fwork').value = fset.work; $('fbrk').value = fset.brk; $('frounds').value = fset.rounds; $('fshuffle').checked = fset.shuffle;
+  showEnd(); $('fmode').value = fset.mode; $('fplaylist').value = fset.playlist; $('fspid').value = fset.spotifyId;
   $('fredirect').textContent = SP_REDIRECT;
   renderApps(); renderSpotify();
   const st = await helper('/status');
@@ -1254,54 +1452,84 @@ async function openFocus() {
 $('focusbtn').onclick = () => $('focus').hidden ? openFocus() : $('focus').hidden = true;
 $('focusx').onclick = () => $('focus').hidden = true;
 $('fstart').onclick = async () => {
-  fset.min = Math.max(1, Math.min(600, +$('fmin').value || 50));
-  fset.playlist = $('fplaylist').value.trim(); fset.spotifyId = $('fspid').value.trim();
+  readDur();
+  const [mins] = durMins();
+  if (!mins) return toast('Erst eine Uhrzeit wählen.');
+  fset.playlist = $('fplaylist').value.trim(); fset.spotifyId = $('fspid').value.trim(); fset.shuffle = $('fshuffle').checked;
   saveFset();
-  focusEnd = Date.now() + fset.min * 60000;
+  plan = fset.kind === 'pomo' ? { work: fset.work, brk: fset.brk, rounds: fset.rounds, round: 1, phase: 'work' } : null;
+  localStorage.focusPlan = JSON.stringify(plan);
+  focusEnd = Date.now() + mins * 60000;
   localStorage.focusEnd = focusEnd; localStorage.focusStart = Date.now();
   $('focus').hidden = true;
   tickFocus();
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); // für den Hinweis am Ende
   const ok = await helperOn();
-  toast(`◎ Fokus für ${fset.min} Minute${fset.min === 1 ? '' : 'n'}` + (ok ? ' – Programm-Sperre aktiv.' : fset.apps.length || fset.mode === 'allow' ? ' – <b>ohne</b> Programm-Sperre (Helfer läuft nicht).' : '.'));
+  toast(`◎ Fokus bis ${hhmm(focusEnd)} Uhr${plan ? ` (Runde 1/${plan.rounds})` : ''}` + (ok ? ' – Programm-Sperre aktiv.' : fset.apps.length || fset.mode === 'allow' ? ' – <b>ohne</b> Programm-Sperre (Helfer läuft nicht).' : '.'));
   if (fset.playlist) playSpotify();
 };
 $('fstop').onclick = () => confirm('Fokus jetzt beenden?') && stopFocus(false);
+$('fskip').onclick = () => nextPhase();
 $('fmore').onclick = () => { focusEnd += 10 * 60000; localStorage.focusEnd = focusEnd; helperOn(); tickFocus(); toast('◎ 10 Minuten verlängert.'); };
 
+function notify(title, body) {
+  toast(`◎ <b>${title}</b> – ${body}`, true);
+  try { const c = new AudioContext(), o = c.createOscillator(); o.frequency.value = 660; o.connect(c.destination); o.start(); o.stop(c.currentTime + 0.4); } catch { /* ohne Ton */ }
+  if (document.hidden && window.Notification?.permission === 'granted') new Notification(title, { body });
+}
+const music = on => fset.playlist && sp.refresh && spApi('PUT', on ? '/me/player/play' : '/me/player/pause').catch(() => {});
 function stopFocus(done) {
   logFocus();
-  focusEnd = 0; localStorage.removeItem('focusEnd');
+  focusEnd = 0; plan = null; localStorage.removeItem('focusEnd'); localStorage.removeItem('focusPlan');
   clearInterval(focusTimer); tickFocus();
   helper('/state', { active: false });
-  if (fset.playlist && sp.refresh) spApi('PUT', '/me/player/pause').catch(() => {});
+  music(false);
   $('focus').hidden = true;
-  if (done) {
-    toast('◎ Fokuszeit vorbei – gönn dir eine Pause! ' + todayText(), true);
-    try { const c = new AudioContext(), o = c.createOscillator(); o.frequency.value = 660; o.connect(c.destination); o.start(); o.stop(c.currentTime + 0.4); } catch { /* ohne Ton */ }
-    if (document.hidden && Notification.permission === 'granted') new Notification('Fokuszeit vorbei', { body: 'Gönn dir eine Pause. ' + todayText() });
-  } else toast('Fokus beendet. ' + todayText());
+  if (done) notify('Fokuszeit vorbei', 'Gönn dir eine Pause! ' + todayText());
+  else toast('Fokus beendet. ' + todayText());
+}
+// Intervalle: Arbeit → Pause → Arbeit …; in der Pause ist nichts gesperrt und die Musik hält an
+function nextPhase() {
+  if (plan.phase === 'work' && plan.round >= plan.rounds) return stopFocus(true);
+  if (plan.phase === 'work') {
+    logFocus();
+    plan.phase = 'break'; focusEnd = Date.now() + plan.brk * 60000;
+    helper('/state', { active: false }); music(false);
+    notify('Pause', `Runde ${plan.round}/${plan.rounds} geschafft. ${plan.brk} Minuten Pause bis ${hhmm(focusEnd)} Uhr.`);
+  } else {
+    plan.round++; plan.phase = 'work'; focusEnd = Date.now() + plan.work * 60000;
+    localStorage.focusStart = Date.now();
+    helperOn(); music(true);
+    notify('Weiter geht’s', `Runde ${plan.round}/${plan.rounds} bis ${hhmm(focusEnd)} Uhr.`);
+  }
+  localStorage.focusEnd = focusEnd; localStorage.focusPlan = JSON.stringify(plan);
+  tickFocus();
 }
 function tickFocus() {
   clearInterval(focusTimer);
   const b = $('focusbtn'), draw = () => {
     const left = focusEnd - Date.now();
-    if (focusEnd && left <= 0) return stopFocus(true);
+    if (focusEnd && left <= 0) return plan ? nextPhase() : stopFocus(true);
+    const brk = plan?.phase === 'break';
     b.classList.toggle('on', !!focusEnd);
-    b.lastChild.textContent = focusEnd ? ` ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : 'Fokus';
-    if (focusEnd) { const m = Math.ceil(left / 60000); $('fleft').textContent = `Noch ${m} Minute${m === 1 ? '' : 'n'}.`; }
+    b.lastChild.textContent = focusEnd ? ` ${brk ? 'Pause ' : ''}${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : 'Fokus';
+    if (!focusEnd) return;
+    const m = Math.ceil(left / 60000);
+    $('fleft').textContent = `${brk ? 'Pause: noch' : 'Noch'} ${m} Minute${m === 1 ? '' : 'n'}.`;
+    const allEnd = plan ? focusEnd + ((plan.rounds - plan.round) * (plan.work + plan.brk) - (brk ? plan.brk : 0)) * 60000 : focusEnd;
+    $('fphase').textContent = (plan ? `Runde ${plan.round}/${plan.rounds} · ` : '') + `fertig um ${hhmm(allEnd)} Uhr`;
+    $('fskip').hidden = !brk;
+    if (!$('focus').hidden && Date.now() - lastPlayer > 8000) refreshPlayer();
   };
   draw();
   if (focusEnd) focusTimer = setInterval(draw, 1000);
 }
-if (focusEnd > Date.now()) { tickFocus(); helperOn(); } // nach dem Neuladen weiterlaufen lassen
-else if (focusEnd) stopFocus(true);
 
 // Spotify: mit Client-ID (eigene App auf developer.spotify.com) startet die Playlist direkt (Spotify Premium nötig),
 // sonst öffnet sich nur die Playlist in der Spotify-App.
 const SP_REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
 const SP_SCOPE = 'user-modify-playback-state user-read-playback-state playlist-read-private playlist-read-collaborative';
-let sp = JSON.parse(localStorage.spotify || '{}'), playlists = null;
+let sp = JSON.parse(localStorage.spotify || '{}'), playlists = null, lastPlayer = 0;
 const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 const plId = link => link.match(/playlist[/:]([A-Za-z0-9]+)/)?.[1];
 
@@ -1326,7 +1554,8 @@ async function renderSpotify() {
     } catch (e) { playlists = null; return g.innerHTML = `<span class="small bad">${esc(e.message)}</span>`; }
   }
   const cur = plId(fset.playlist);
-  g.innerHTML = playlists.map(p => `<button class="pl${p.id === cur ? ' on' : ''}" data-url="${esc(p.external_urls.spotify)}" title="${esc(p.name)}">`
+  $('fplq').hidden = playlists.length <= 12;
+  g.innerHTML = [...playlists].sort((x, y) => (y.id === cur) - (x.id === cur)).map(p => `<button class="pl${p.id === cur ? ' on' : ''}" data-url="${esc(p.external_urls.spotify)}" title="${esc(p.name)}">`
     + (p.images?.length ? `<img src="${esc(p.images.at(-1).url)}" alt="" loading="lazy">` : '<span class="ph">♫</span>')
     + `<span class="an">${esc(p.name)}</span></button>`).join('') || '<span class="small muted">Keine Playlists gefunden.</span>';
 }
@@ -1336,11 +1565,13 @@ $('fpl').onclick = e => {
   fset.playlist = fset.playlist === url ? '' : url; // nochmal antippen = keine Musik
   $('fplaylist').value = fset.playlist; saveFset(); renderSpotify();
 };
+$('fplq').oninput = () => { const q = norm($('fplq').value); for (const b of $('fpl').children) b.hidden = !norm(b.title || '').includes(q); };
+$('fcopyredir').onclick = () => navigator.clipboard.writeText(SP_REDIRECT).then(() => toast('Adresse kopiert.'));
 $('fplaylist').onchange = () => { fset.playlist = $('fplaylist').value.trim(); saveFset(); renderSpotify(); };
 
 async function spConnect() {
   fset.spotifyId = $('fspid').value.trim() || fset.spotifyId; fset.playlist = $('fplaylist').value.trim(); saveFset();
-  if (!fset.spotifyId) { $('fspsetup').hidden = false; $('fspsetup').open = true; return toast('Erst die Client-ID deiner Spotify-App eintragen.'); }
+  if (!/^[0-9a-f]{32}$/i.test(fset.spotifyId)) { $('fspsetup').hidden = false; $('fspsetup').open = true; return toast('Die Client-ID hat 32 Zeichen (Ziffern und a–f). Du findest sie im Spotify-Dashboard unter Settings.'); }
   const verifier = rnd(64), state = rnd(16);
   const challenge = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))))
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -1376,10 +1607,40 @@ async function playSpotify() {
       if (!dev) await new Promise(r => setTimeout(r, 1500));
     }
     if (!dev) return toast('Spotify nicht gefunden – App öffnen und Fokus neu starten.');
-    const r = await spApi('PUT', '/me/player/play?device_id=' + dev.id, { context_uri: uri });
-    toast(r.ok ? '♫ Work-Playlist läuft.' : r.status === 403 ? 'Spotify erlaubt das Starten nur mit Premium.' : 'Spotify-Fehler ' + r.status);
+    await spApi('PUT', `/me/player/shuffle?state=${!!fset.shuffle}&device_id=${dev.id}`).catch(() => {});
+    const p = playlists?.find(x => x.id === id), total = p?.tracks?.total ?? p?.items?.total;
+    const r = await spApi('PUT', '/me/player/play?device_id=' + dev.id, { context_uri: uri, ...(fset.shuffle && total && { offset: { position: Math.floor(Math.random() * total) } }) });
+    toast(r.ok ? `♫ ${esc(p?.name || 'Work-Playlist')} läuft.` : r.status === 403 ? 'Spotify erlaubt das Starten nur mit Premium.' : 'Spotify-Fehler ' + r.status);
   } catch (e) { toast(esc(e.message)); }
 }
+// Mini-Player im laufenden Fokus
+async function refreshPlayer() {
+  lastPlayer = Date.now();
+  const box = $('fplayer');
+  if (!sp.refresh) return box.hidden = true;
+  try {
+    const r = await spApi('GET', '/me/player'), j = r.status === 200 ? await r.json() : null, it = j?.item;
+    box.hidden = !it;
+    if (!it) return;
+    $('fpcover').src = (it.album || it.show)?.images?.at(-1)?.url || '';
+    $('fptitle').textContent = it.name;
+    $('fpartist').textContent = (it.artists || []).map(a => a.name).join(', ') || it.show?.name || '';
+    $('fptoggle').textContent = j.is_playing ? '⏸' : '▶';
+    $('fptoggle').dataset.playing = j.is_playing ? '1' : '';
+    if (j.device?.volume_percent != null && document.activeElement !== $('fvol')) $('fvol').value = j.device.volume_percent;
+  } catch { box.hidden = true; }
+}
+$('fplayer').onclick = async e => {
+  const a = e.target.closest('[data-sp]')?.dataset.sp;
+  if (!a) return;
+  try {
+    const r = a === 'toggle' ? await spApi('PUT', $('fptoggle').dataset.playing ? '/me/player/pause' : '/me/player/play') : await spApi('POST', '/me/player/' + a);
+    if (r.status === 403) toast('Spotify erlaubt das Steuern nur mit Premium.');
+  } catch (err) { toast(esc(err.message)); }
+  setTimeout(refreshPlayer, 600);
+};
+$('fvol').onchange = () => spApi('PUT', '/me/player/volume?volume_percent=' + $('fvol').value).catch(() => {});
+
 // Rückkehr von der Spotify-Anmeldung: Dialog gleich wieder öffnen, damit die Playlist gewählt werden kann
 {
   const q = new URLSearchParams(location.search);
@@ -1390,6 +1651,9 @@ async function playSpotify() {
     else toast('Spotify-Verbindung abgebrochen.');
   }
 }
+// nach dem Neuladen: laufenden Fokus fortsetzen oder sauber beenden
+if (focusEnd > Date.now()) { tickFocus(); if (plan?.phase !== 'break') helperOn(); }
+else if (focusEnd) plan ? nextPhase() : stopFocus(true);
 </script>
 </body>
 </html>
