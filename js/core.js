@@ -77,7 +77,7 @@ async function useDir(slot, dir) {
     if (f.type === 'md') f.text = await (await f.handle.getFile()).text();
   }
   out.sort((a, b) => a.rel.localeCompare(b.rel, 'de'));
-  roots[slot] = { name: dir.name, handle: dir, files: out, ann: await loadStore(dir, 'ann'), sum: await loadStore(dir, 'sum') };
+  roots[slot] = { name: dir.name, handle: dir, files: out, ann: await loadStore(dir, 'ann'), sum: await loadStore(dir, 'sum'), chk: await loadStore(dir, 'chk') };
   rebuild();
   const n = t => out.filter(f => f.type === t).length;
   toast(`✓ „${esc(dir.name)}“ ${slot ? 'rechts' : 'links'} geöffnet: ${n('md')} Notizen, ${n('pdf')} PDFs${out.some(f => f.rel.includes('/')) ? ' (mit Unterordnern)' : ''}.`);
@@ -98,6 +98,7 @@ function rebuild() {
   if (roots[0] && roots[1] && panes.length < 2) addPane();
   updReconnect();
   renderList();
+  refreshChecklists();
   indexPdfs();
 }
 // Ordner übernehmen (aus dem Dialog oder per Ziehen aus dem Explorer) und für ↻ merken

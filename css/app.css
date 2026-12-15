@@ -189,13 +189,42 @@ kbd { font: 11px/1 inherit; border: 1px solid var(--line); border-bottom-width: 
 .item[draggable] { -webkit-user-drag: element; }
 /* Beim Ziehen aus der Liste: jede Spalte wird zum Ziel */
 .dropov, #newcol, #dirhint { display: none; }
-body.dragfile .dropov { display: flex; position: absolute; inset: 0; z-index: 6; align-items: center; justify-content: center; background: color-mix(in srgb, var(--accent) 8%, transparent); border: 2px dashed var(--accent); border-radius: var(--radius); }
+body.dragfile .dropov, body.dragpane .pane:not(.dragsrc) .dropov { display: flex; position: absolute; inset: 0; z-index: 6; align-items: center; justify-content: center; background: color-mix(in srgb, var(--accent) 8%, transparent); border: 2px dashed var(--accent); border-radius: var(--radius); }
+.dropov .o2, body.dragpane .dropov .o1 { display: none; } body.dragpane .dropov .o2 { display: inline; }
+.dragsrc { opacity: .55; }
+.pane .titles { cursor: grab; }
 .dropov span { padding: 8px 16px; border-radius: 20px; background: var(--surface); color: var(--accent); font-weight: 650; box-shadow: var(--shadow); pointer-events: none; }
 .dropov.over { background: color-mix(in srgb, var(--accent) 24%, transparent); border-style: solid; border-width: 3px; }
 body.dragfile #newcol { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; position: fixed; right: 14px; top: 50%; transform: translateY(-50%); width: 110px; height: 150px; z-index: 9; background: var(--surface); border: 2px dashed var(--accent); border-radius: 12px; color: var(--accent); font-weight: 650; box-shadow: var(--shadow); }
 #newcol svg { width: 22px; height: 22px; pointer-events: none; }
 #newcol.over { background: var(--accent-soft); }
 body.dragdir #dirhint { display: block; position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 20; padding: 10px 18px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 650; pointer-events: none; box-shadow: var(--shadow); }
+/* § vor Zitaten und Zitat-Checkliste */
+.note .sig { color: var(--accent); background: var(--accent-soft); font-weight: 700; padding: 0 3px; border-radius: 4px; }
+.note .sig[data-key] { cursor: pointer; }
+.note .sig.done { color: #2f9e44; background: rgba(47,158,68,.14); }
+.note .sig.done::after { content: '✓'; font-size: .75em; margin-left: 1px; }
+.note .q.flashq { background: var(--mark); }
+.badge.sigb { background: var(--accent-soft); color: var(--accent); }
+.chk { padding: 0 0 20px; }
+.chkh { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 12px 14px 10px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.chkp { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.chkp progress { flex: 1; height: 8px; accent-color: #2f9e44; }
+.chkh .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.chkh .seg button { font-size: 12px; padding: 3px 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+.chkh .seg button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.chk section { padding: 6px 10px 0; }
+.chk h4 { margin: 10px 4px 4px; font-size: 13px; cursor: pointer; color: var(--sub); }
+.chk h4:hover { color: var(--accent); }
+.chk h4 small { font-weight: 500; color: var(--muted); }
+.ci { display: flex; gap: 8px; align-items: flex-start; padding: 7px 6px; border-radius: 8px; }
+.ci:hover { background: var(--soft); }
+.ci input { margin-top: 3px; width: 16px; height: 16px; accent-color: #2f9e44; flex: none; cursor: pointer; }
+.ci .ct { flex: 1; min-width: 0; font-size: 13px; line-height: 1.45; cursor: pointer; }
+.ci .ct small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+.ci.done .ct { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent); }
+.ci .qb { flex: none; margin-top: 2px; }
+.qb.wait { color: var(--muted); }
 #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1d2330; color: #fff; border: 1px solid #3a4250; padding: 10px 16px; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.25); max-width: min(640px, 90vw); font-size: 13.5px; z-index: 8; display: none; }
 #toast.on { display: block; }
 

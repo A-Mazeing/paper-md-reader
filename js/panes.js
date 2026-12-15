@@ -7,12 +7,12 @@ let active;
 function addPane() {
   const el = document.createElement('section');
   el.className = 'pane';
-  el.innerHTML = `<div class="ph"><div class="titles"><div class="title">Leere Spalte</div><div class="sub">Datei links wählen</div></div>`
+  el.innerHTML = `<div class="ph"><div class="titles" draggable="true" title="Ziehen, um die Spalte zu verschieben"><div class="title">Leere Spalte</div><div class="sub">Datei links wählen</div></div>`
     + `<span class="target" title="Klicks in der Liste öffnen hier">Ziel</span>`
     + `<button class="pg" title="Seite wählen" hidden></button><button class="icon x" title="Spalte schließen">${icon('x')}</button>`
     + `<div class="pt none"></div></div>`
     + `<div class="pb"><div class="empty">${icon('columns')}<b>Leere Spalte</b><p>Datei in der Liste anklicken oder hierher ziehen.</p></div></div>`
-    + `<div class="dropov"><span>Hier öffnen</span></div>`;
+    + `<div class="dropov"><span class="o1">Hier öffnen</span><span class="o2">Hierhin verschieben</span></div>`;
   const pane = { el };
   el.addEventListener('mousedown', () => setActive(pane));
   el.querySelector('.x').onclick = e => {
@@ -50,6 +50,9 @@ function resolve(fromPath, href) {
 const isLocal = href => href && !/^(https?:|mailto:|#)/i.test(href);
 
 async function onLink(e, pane) {
+  if (pane.path === CHK) return; // Checkliste hat eigene Klicks
+  const sg = e.target.closest('.sig[data-key]');
+  if (sg) return toggleChk(files.find(f => f.path === pane.path), sg.dataset.key);
   const qb = e.target.closest('.qb');
   if (qb) return quoteBadge(pane, qb);
   const a = e.target.closest('a');
@@ -110,6 +113,7 @@ async function openFile(pane, path, { page, term, linkTo } = {}) {
   body.innerHTML = '<article class="note">' + marked.parse(f.text.replace(/==([^\n]+?)==/g, '<mark>$1</mark>')) + '</article>';
   body.querySelectorAll('table').forEach(t => t.outerHTML = '<div class="tw">' + t.outerHTML + '</div>');
   markQuotes(body);
+  markSigs(f, body);
   body.scrollTop = 0;
 
   // Gliederung zum Springen
@@ -134,6 +138,7 @@ async function openFile(pane, path, { page, term, linkTo } = {}) {
   qp.onclick = () => { const bad = [...body.querySelectorAll('.qb.page, .qb.part, .qb.miss')]; bad[qi++ % bad.length]?.scrollIntoView({ block: 'center' }); };
   pt.append(qp);
   autoCheck(pane);
+  refreshChecklists();
   // Links prüfen: fehlende Dateien und Seiten jenseits des PDF-Endes rot markieren
   const bad = [];
   for (const a of body.querySelectorAll('a[href]')) {

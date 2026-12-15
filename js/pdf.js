@@ -4,7 +4,7 @@
 // --- PDF-Viewer (pdf.js) mit Markierungen und Notizen ---
 // Gespeichert je Ordner in der Datei .paper-reader-markierungen.json (Kopie im Browser als Sicherung):
 // { "relativer/pfad.pdf": [ {id, page, rects:[{p,x,y,w,h} in Anteilen der Seite], text, note, color, t} ] }
-const STORES = { ann: '.paper-reader-markierungen.json', sum: '.paper-reader-zusammenfassungen.json' };
+const STORES = { ann: '.paper-reader-markierungen.json', sum: '.paper-reader-zusammenfassungen.json', chk: '.paper-reader-zitate.json' };
 const COLORS = { gelb: '#ffd43b', grün: '#69db7c', blau: '#4dabf7', rot: '#ff8787' };
 const annOf = f => (roots[f.root].ann[f.rel] ??= []);
 const annCount = f => roots[f.root]?.ann?.[f.rel]?.length || 0;

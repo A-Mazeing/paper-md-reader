@@ -16,6 +16,7 @@ Reine statische Seite ohne Build-Schritt. Die Skripte sind normale `<script defe
 | `js/panes.js` | Spalten: Dateien öffnen, Links in Notizen folgen, Notizen anzeigen |
 | `js/pdf.js` | PDF-Ansicht (pdf.js), Markierungen und Notizen im PDF, Markdown-Export |
 | `js/quotes.js` | Zitat-Prüfung: Volltextsuche, Auto-Prüfung mit Markern, Hervorheben im PDF |
+| `js/checklist.js` | §-Zeichen vor Zitaten, Zitat-Checkliste als Spalte |
 | `js/claude.js` | Zusammenfassung über die Claude API, geführter Lesemodus |
 | `js/focus.js` | Fokusmodus: Dauer, Intervalle, Programm-Sperre über den Helfer |
 | `js/spotify.js` | Spotify-Anmeldung, Playlist-Auswahl, Abspielen, Mini-Player |
@@ -23,7 +24,7 @@ Reine statische Seite ohne Build-Schritt. Die Skripte sind normale `<script defe
 | `js/main.js` | Start der Seite |
 | `helper/` | Windows-Helfer für die Programm-Sperre (C#, siehe `helper/README.md`) |
 
-Eine neue Datei kommt vor `js/main.js` in die Liste am Ende von `index.html`. Namen von Funktionen dürfen nicht mit Browser-Namen kollidieren (deshalb heißt das Öffnen einer Datei `openFile`, nicht `open`).
+Eine neue Datei kommt vor `js/main.js` in die Liste am Ende von `index.html`. Nach jeder Änderung die Versionsnummer `?v=…` an den Skript- und CSS-Links in `index.html` erhöhen, sonst laden Browser alte Dateien aus dem Zwischenspeicher. Namen von Funktionen dürfen nicht mit Browser-Namen kollidieren (deshalb heißt das Öffnen einer Datei `openFile`, nicht `open`).
 
 ## Daten
 

@@ -154,23 +154,26 @@ async function autoCheck(pane) {
     if (pane.path !== path || !body.contains(q)) return; // inzwischen andere Datei
     pill.textContent = `❝ prüfe ${i + 1}/${qs.length} …`;
     const a = linkFor(pane, q), pdf = a && resolve(path, a.getAttribute('href')), lp = a && pageOf(a.getAttribute('href'));
-    let st, tip;
-    const r = pdf && await locate(pdf, q.dataset.q, lp, true).catch(() => null);
-    if (!pdf) { st = 'none'; tip = a ? 'Das verlinkte PDF liegt nicht im geöffneten Ordner.' : 'Kein PDF-Link in der Nähe.'; }
-    else if (!r) { st = 'none'; tip = 'PDF nicht lesbar.'; }
-    else if (!r.found) { st = looksGerman(q.dataset.q) ? 'trans' : 'miss'; tip = st === 'trans' ? 'Nicht wörtlich im PDF – übersetzt oder sinngemäß?' : 'Wortlaut nicht im PDF gefunden.'; }
-    else if (lp && r.page !== lp) { st = 'page'; tip = `Steht auf PDF-S. ${r.page}, dein Link zeigt auf S. ${lp}.`; }
-    else if (r.partial) { st = 'part'; tip = `Nur Anfang oder Ende gefunden (PDF-S. ${r.page}).`; }
-    else { st = 'ok'; tip = `Wörtlich auf PDF-S. ${r.page}${lp ? ' – Link stimmt' : ''}.`; }
+    const { st, tip, page } = await judge(pdf, q.dataset.q, lp, !!a);
     q.nextElementSibling?.classList.contains('qb') && q.nextElementSibling.remove();
     q.insertAdjacentHTML('afterend', `<button class="qb ${st}" title="${esc(tip)}${pdf ? ' Klick: im PDF zeigen.' : ''}">${QST[st][0]}</button>`);
-    Object.assign(q.nextElementSibling.dataset, { pdf: pdf?.path || '', page: r?.page || lp || '', link: lp || '' });
+    Object.assign(q.nextElementSibling.dataset, { pdf: pdf?.path || '', page, link: lp || '' });
     n[st] = (n[st] || 0) + 1;
   }
   const bad = (n.page || 0) + (n.part || 0) + (n.miss || 0);
   pill.innerHTML = `❝ ${n.ok || 0} ✓` + (bad ? ` · <b>${bad} prüfen</b>` : '') + (n.trans ? ` · ${n.trans} Ü?` : '') + (n.none ? ` · ${n.none} ?` : '');
   pill.className = 'qpill ' + (bad ? 'warn' : 'okp');
   pill.title = Object.entries(n).map(([k, v]) => `${v}× ${QST[k][1]}`).join('\n') + (bad ? '\nKlick: zum nächsten Problem springen' : '');
+}
+// Ein Zitat gegen sein PDF prüfen: { st: Schlüssel aus QST, tip: Erklärung, page: Fundseite }
+async function judge(pdf, txt, lp, hadLink) {
+  if (!pdf) return { st: 'none', tip: hadLink ? 'Das verlinkte PDF liegt nicht im geöffneten Ordner.' : 'Kein PDF-Link in der Nähe.', page: lp || '' };
+  const r = await locate(pdf, txt, lp, true).catch(() => null);
+  if (!r) return { st: 'none', tip: 'PDF nicht lesbar.', page: lp || '' };
+  if (!r.found) return looksGerman(txt) ? { st: 'trans', tip: 'Nicht wörtlich im PDF – übersetzt oder sinngemäß?', page: lp || '' } : { st: 'miss', tip: 'Wortlaut nicht im PDF gefunden.', page: lp || '' };
+  if (lp && r.page !== lp) return { st: 'page', tip: `Steht auf PDF-S. ${r.page}, dein Link zeigt auf S. ${lp}.`, page: r.page };
+  if (r.partial) return { st: 'part', tip: `Nur Anfang oder Ende gefunden (PDF-S. ${r.page}).`, page: r.page };
+  return { st: 'ok', tip: `Wörtlich auf PDF-S. ${r.page}${lp ? ' – Link stimmt' : ''}.`, page: r.page };
 }
 // Marker anklicken: PDF daneben öffnen, Zitat markieren
 async function quoteBadge(pane, b) {
