@@ -17,6 +17,8 @@ Eine Webseite darf keine Programme sperren. Das übernimmt dieses kleine Program
 
 Den Ordner danach nicht verschieben, sonst `install.cmd` erneut ausführen.
 
+**Aktualisieren** (z. B. für die Programm-Icons im Fokus-Dialog): neue ZIP laden, in denselben Ordner entpacken und `install.cmd` erneut ausführen. Das Skript beendet den alten Helfer selbst.
+
 ## Entfernen
 
 `uninstall.cmd` beendet den Helfer und nimmt ihn aus dem Autostart. Danach kannst du den Ordner löschen.

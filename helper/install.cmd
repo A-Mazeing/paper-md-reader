@@ -1,5 +1,6 @@
 @echo off
 rem Builds the helper, starts it and lets it start with Windows (current user only, no admin rights needed).
+taskkill /im reader-fokus-helper.exe /f >nul 2>&1
 call "%~dp0build.cmd"
 if errorlevel 1 (
   echo Kompilieren fehlgeschlagen.

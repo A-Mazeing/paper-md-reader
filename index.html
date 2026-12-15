@@ -82,7 +82,18 @@
   .okc { color: #2f9e44; } .bad { color: var(--pdf); }
   .chip { display: inline-flex; align-items: center; gap: 2px; background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 1px 2px 1px 9px; font-size: 12px; margin: 0 4px 4px 0; }
   .chip .icon { padding: 2px; }
-  #fapps { min-height: 22px; }
+  #focus { width: 440px; }
+  .appgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+  .appgrid .app, .appgrid .pl { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 11.5px; min-width: 0; }
+  .appgrid img, .appgrid .ph { width: 32px; height: 32px; border-radius: 7px; object-fit: cover; }
+  .appgrid .ph { display: grid; place-items: center; background: var(--soft); font-weight: 700; color: var(--sub); }
+  .appgrid .an { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .appgrid .ab { position: absolute; top: 3px; right: 3px; font-size: 9.5px; font-weight: 700; padding: 0 5px; border-radius: 999px; color: #fff; background: var(--pdf); }
+  .appgrid.allow .ab { background: #2f9e44; }
+  .appgrid .on { border-color: var(--pdf); box-shadow: 0 0 0 2px var(--pdf-soft); }
+  .appgrid.allow .on, .pls .on { border-color: #2f9e44; box-shadow: 0 0 0 2px rgba(47, 158, 68, .25); }
+  .pls { max-height: 210px; overflow: auto; }
+  .pls img, .pls .ph { width: 56px; height: 56px; }
   #aibtn.ok { color: var(--accent); }
   #focusbtn.on { background: var(--accent); color: #fff; border-color: var(--accent); font-variant-numeric: tabular-nums; }
   .rmbar { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; gap: 4px; padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: 12px; overflow-x: auto; white-space: nowrap; z-index: 6; }
@@ -278,24 +289,28 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
   <div class="annh"><b>◎ Fokusmodus</b><button class="icon" id="focusx" title="Schließen"><svg><use href="#i-x"/></svg></button></div>
   <div class="popb" id="frun" hidden>
     <span id="fleft"></span>
+    <span class="muted small" id="ftoday2"></span>
     <span class="muted small">Gesperrte Programme werden minimiert, sobald sie nach vorne kommen. Die Zeit läuft im Helfer weiter, auch wenn du diesen Tab schließt.</span>
-    <div class="row"><button id="fstop">Fokus beenden</button></div>
+    <div class="row"><button id="fmore">+ 10 Minuten</button><button id="fstop">Fokus beenden</button></div>
   </div>
   <div class="popb" id="fset">
     <label>Dauer</label>
     <div class="row"><input id="fmin" type="number" min="1" max="600" style="max-width:80px"> Minuten <button data-min="25">25</button><button data-min="50">50</button><button data-min="90">90</button></div>
+    <span class="muted small" id="ftoday"></span>
     <label>Programme</label>
-    <select id="fmode"><option value="block">Diese Programme sperren</option><option value="allow">Nur diese Programme erlauben</option></select>
-    <div class="row"><input id="fapp" list="fappl" placeholder="z. B. discord.exe"><datalist id="fappl"></datalist><button id="faddapp">Hinzufügen</button></div>
+    <select id="fmode"><option value="block">Angetippte Programme sperren</option><option value="allow">Nur angetippte Programme erlauben</option></select>
     <div id="fapps"></div>
+    <span class="small muted" id="fappsum"></span>
+    <div class="row"><input id="fapp" placeholder="Nicht offen? Name eingeben, z. B. discord.exe"><button id="faddapp">Hinzufügen</button></div>
     <span class="small" id="fhelper"></span>
-    <label>Musik</label>
-    <input id="fplaylist" placeholder="Spotify-Link deiner Work-Playlist (Teilen → Link kopieren)">
-    <details>
-      <summary>Playlist automatisch abspielen (Spotify Premium)</summary>
+    <label>Musik <span id="fspstate" class="okc small"></span></label>
+    <div id="fpl" class="appgrid pls"></div>
+    <input id="fplaylist" placeholder="Spotify-Link der Playlist (Teilen → Link kopieren)">
+    <details id="fspsetup">
+      <summary>Mit Spotify verbinden: Playlists auswählen und automatisch abspielen (Premium)</summary>
       <div class="popb" style="padding:8px 0 0">
-        <span class="small">Ohne das öffnet sich nur die Playlist in Spotify. Einmalig: auf <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com</a> eine App anlegen (Web API), als Redirect URI <code id="fredirect"></code> eintragen und die Client-ID hier einfügen.</span>
-        <div class="row"><input id="fspid" placeholder="Client-ID"><button id="fspconnect">Verbinden</button><span id="fspstate" class="okc small"></span></div>
+        <span class="small">Ohne Verbindung öffnet sich beim Start nur die Playlist in Spotify. Einmalig: auf <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com</a> eine App anlegen (Web API), als Redirect URI <code id="fredirect"></code> eintragen und die Client-ID hier einfügen.</span>
+        <div class="row"><input id="fspid" placeholder="Client-ID"><button id="fspconnect" class="primary">Verbinden</button></div>
       </div>
     </details>
     <div class="row"><button id="fstart" class="primary">◎ Fokus starten</button></div>
@@ -1156,11 +1171,11 @@ aiLabel();
 // --- Fokusmodus ---
 // Programm-Sperre über den Windows-Helfer (helper/ im Repo), Musik über Spotify.
 const HELPER = 'http://127.0.0.1:47811';
-const fset = Object.assign({ min: 50, mode: 'block', apps: [], playlist: '', spotifyId: '' }, JSON.parse(localStorage.focus || '{}'));
+const fset = Object.assign({ min: 50, mode: 'block', apps: [], appInfo: {}, playlist: '', spotifyId: '' }, JSON.parse(localStorage.focus || '{}'));
 const saveFset = () => localStorage.focus = JSON.stringify(fset);
 const brands = navigator.userAgentData?.brands.map(b => b.brand).join(' ') || navigator.userAgent;
 const BROWSER = /Opera|OPR/.test(brands) ? 'opera.exe' : /Edg/.test(brands) ? 'msedge.exe' : /Brave/.test(brands) ? 'brave.exe' : 'chrome.exe';
-let focusEnd = +localStorage.focusEnd || 0, focusTimer;
+let focusEnd = +localStorage.focusEnd || 0, focusTimer, openApps = [];
 
 async function helper(path, body) {
   try {
@@ -1170,11 +1185,30 @@ async function helper(path, body) {
 }
 const helperOn = () => helper('/state', { active: true, mode: fset.mode, apps: fset.apps, browser: BROWSER, music: !!fset.playlist, label: 'Fokus', endsAt: focusEnd, overlay: 'br' });
 
+// Programm-Kacheln: laufende Programme + bereits gewählte; Klick wählt an/ab
+const HIDDEN_APPS = /^(systemsettings|textinputhost|reader-fokus-helper)\.exe$/;
 function renderApps() {
-  $('fapps').innerHTML = fset.apps.map((a, i) => `<span class="chip">${esc(a)}<button class="icon" data-i="${i}" title="Entfernen">${icon('x')}</button></span>`).join('')
-    || `<span class="muted small">${fset.mode === 'allow' ? 'Nur Browser und Windows-Grundfunktionen erlaubt.' : 'Noch keine Programme gesperrt.'}</span>`;
+  const all = [...new Map([...openApps, ...fset.apps.map(exe => ({ exe, ...fset.appInfo[exe] }))].map(a => [a.exe, a])).values()]
+    .filter(a => !HIDDEN_APPS.test(a.exe) && a.exe !== BROWSER);
+  const word = fset.mode === 'allow' ? 'erlaubt' : 'gesperrt';
+  $('fapps').className = 'appgrid ' + fset.mode;
+  $('fapps').innerHTML = all.map(a => {
+    const on = fset.apps.includes(a.exe), name = a.name || a.exe.replace(/\.exe$/, '');
+    return `<button class="app${on ? ' on' : ''}" data-exe="${esc(a.exe)}" title="${esc(a.exe)}${on ? ' – ' + word : ''}">`
+      + (a.icon ? `<img src="${a.icon}" alt="">` : `<span class="ph">${esc(name[0].toUpperCase())}</span>`)
+      + `<span class="an">${esc(name)}</span>${on ? `<span class="ab">${word}</span>` : ''}</button>`;
+  }).join('') || '<span class="muted small">Keine offenen Programme gefunden – unten per Name hinzufügen.</span>';
+  const n = fset.apps.length;
+  $('fappsum').textContent = fset.mode === 'allow' ? `Erlaubt: Browser${n ? ' + ' + n : ''}, alles andere wird minimiert.` : n ? `${n} Programm${n === 1 ? '' : 'e'} gesperrt.` : 'Antippen, was gesperrt werden soll.';
 }
-$('fapps').onclick = e => { const i = e.target.closest('[data-i]')?.dataset.i; if (i != null) { fset.apps.splice(+i, 1); saveFset(); renderApps(); } };
+$('fapps').onclick = e => {
+  const exe = e.target.closest('[data-exe]')?.dataset.exe;
+  if (!exe) return;
+  const i = fset.apps.indexOf(exe);
+  if (i < 0) { fset.apps.push(exe); const r = openApps.find(a => a.exe === exe); if (r) fset.appInfo[exe] = { name: r.name, icon: r.icon }; }
+  else { fset.apps.splice(i, 1); delete fset.appInfo[exe]; }
+  saveFset(); renderApps();
+};
 const addApp = () => {
   let a = $('fapp').value.trim().toLowerCase();
   if (!a) return;
@@ -1187,20 +1221,33 @@ $('fapp').onkeydown = e => { if (e.key === 'Enter') addApp(); };
 $('fmode').onchange = () => { fset.mode = $('fmode').value; saveFset(); renderApps(); };
 for (const b of document.querySelectorAll('[data-min]')) b.onclick = () => $('fmin').value = b.dataset.min;
 
+// Fokuszeit je Tag (für „heute fokussiert“)
+const today = () => new Date().toLocaleDateString('sv');
+const flog = () => JSON.parse(localStorage.focusLog || '{}');
+function logFocus() {
+  const start = +localStorage.focusStart;
+  if (!start) return;
+  const l = flog(); l[today()] = (l[today()] || 0) + Math.max(0, Math.round((Math.min(Date.now(), focusEnd || Date.now()) - start) / 60000));
+  localStorage.focusLog = JSON.stringify(l); localStorage.removeItem('focusStart');
+}
+const todayText = () => { const m = flog()[today()] || 0; return m ? `Heute schon ${m >= 60 ? Math.floor(m / 60) + ' h ' : ''}${m % 60} min fokussiert.` : ''; };
+
 async function openFocus() {
   $('ai').hidden = $('help').hidden = true;
   $('focus').hidden = false;
   const on = focusEnd > Date.now();
   $('frun').hidden = !on; $('fset').hidden = on;
-  if (on) return;
+  $('ftoday').textContent = $('ftoday2').textContent = todayText();
+  if (on) return tickFocus();
   $('fmin').value = fset.min; $('fmode').value = fset.mode; $('fplaylist').value = fset.playlist; $('fspid').value = fset.spotifyId;
   $('fredirect').textContent = SP_REDIRECT;
-  renderApps(); spLabel();
+  renderApps(); renderSpotify();
   const st = await helper('/status');
-  $('fhelper').innerHTML = st ? '<span class="okc">●</span> Helfer läuft – Programme werden gesperrt.'
-    : '<span class="bad">○</span> Helfer läuft nicht: Die Programm-Sperre braucht ein kleines Windows-Programm. <a href="https://github.com/A-Mazeing/paper-md-reader/tree/main/helper" target="_blank">Anleitung</a>';
-  const apps = st ? await helper('/apps') : null; // laufende Programme als Vorschläge
-  $('fappl').innerHTML = (apps || []).filter(a => !/^(applicationframehost|explorer|textinputhost|systemsettings|taskmgr|reader-fokus-helper)\.exe$/.test(a)).map(a => `<option value="${esc(a)}">`).join('');
+  $('fhelper').innerHTML = !st ? '<span class="bad">○</span> Helfer läuft nicht: Die Programm-Sperre braucht ein kleines Windows-Programm. <a href="https://github.com/A-Mazeing/paper-md-reader/tree/main/helper" target="_blank">Anleitung</a>'
+    : st.version < 2 ? '<span class="bad">○</span> Alter Helfer: für Icons <code>install.cmd</code> erneut ausführen.' : '';
+  const apps = st ? await helper('/apps') : null;
+  openApps = (apps || []).map(a => typeof a === 'string' ? { exe: a } : a); // Helfer v1 liefert nur Namen
+  renderApps();
 }
 $('focusbtn').onclick = () => $('focus').hidden ? openFocus() : $('focus').hidden = true;
 $('focusx').onclick = () => $('focus').hidden = true;
@@ -1209,25 +1256,29 @@ $('fstart').onclick = async () => {
   fset.playlist = $('fplaylist').value.trim(); fset.spotifyId = $('fspid').value.trim();
   saveFset();
   focusEnd = Date.now() + fset.min * 60000;
-  localStorage.focusEnd = focusEnd;
+  localStorage.focusEnd = focusEnd; localStorage.focusStart = Date.now();
   $('focus').hidden = true;
   tickFocus();
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); // für den Hinweis am Ende
   const ok = await helperOn();
   toast(`◎ Fokus für ${fset.min} Minute${fset.min === 1 ? '' : 'n'}` + (ok ? ' – Programm-Sperre aktiv.' : fset.apps.length || fset.mode === 'allow' ? ' – <b>ohne</b> Programm-Sperre (Helfer läuft nicht).' : '.'));
   if (fset.playlist) playSpotify();
 };
 $('fstop').onclick = () => confirm('Fokus jetzt beenden?') && stopFocus(false);
+$('fmore').onclick = () => { focusEnd += 10 * 60000; localStorage.focusEnd = focusEnd; helperOn(); tickFocus(); toast('◎ 10 Minuten verlängert.'); };
 
 function stopFocus(done) {
+  logFocus();
   focusEnd = 0; localStorage.removeItem('focusEnd');
   clearInterval(focusTimer); tickFocus();
   helper('/state', { active: false });
   if (fset.playlist && sp.refresh) spApi('PUT', '/me/player/pause').catch(() => {});
   $('focus').hidden = true;
   if (done) {
-    toast('◎ Fokuszeit vorbei – gönn dir eine Pause!', true);
+    toast('◎ Fokuszeit vorbei – gönn dir eine Pause! ' + todayText(), true);
     try { const c = new AudioContext(), o = c.createOscillator(); o.frequency.value = 660; o.connect(c.destination); o.start(); o.stop(c.currentTime + 0.4); } catch { /* ohne Ton */ }
-  } else toast('Fokus beendet.');
+    if (document.hidden && Notification.permission === 'granted') new Notification('Fokuszeit vorbei', { body: 'Gönn dir eine Pause. ' + todayText() });
+  } else toast('Fokus beendet. ' + todayText());
 }
 function tickFocus() {
   clearInterval(focusTimer);
@@ -1247,26 +1298,62 @@ else if (focusEnd) stopFocus(true);
 // Spotify: mit Client-ID (eigene App auf developer.spotify.com) startet die Playlist direkt (Spotify Premium nötig),
 // sonst öffnet sich nur die Playlist in der Spotify-App.
 const SP_REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-let sp = JSON.parse(localStorage.spotify || '{}');
-const spLabel = () => $('fspstate').textContent = sp.refresh ? '✓ verbunden' : '';
+const SP_SCOPE = 'user-modify-playback-state user-read-playback-state playlist-read-private playlist-read-collaborative';
+let sp = JSON.parse(localStorage.spotify || '{}'), playlists = null;
 const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
-$('fspconnect').onclick = async () => {
-  fset.spotifyId = $('fspid').value.trim(); fset.playlist = $('fplaylist').value.trim(); saveFset();
-  if (!fset.spotifyId) return toast('Erst die Client-ID deiner Spotify-App eintragen.');
+const plId = link => link.match(/playlist[/:]([A-Za-z0-9]+)/)?.[1];
+
+async function renderSpotify() {
+  const connected = !!sp.refresh, canList = connected && (sp.scope || '').includes('playlist-read-private');
+  $('fspstate').innerHTML = connected ? '✓ verbunden · <a href="#" id="fspout">trennen</a>' : '';
+  $('fspout')?.addEventListener('click', e => { e.preventDefault(); sp = {}; playlists = null; localStorage.removeItem('spotify'); renderSpotify(); });
+  $('fspsetup').open = !connected && !!fset.spotifyId;
+  $('fspsetup').hidden = connected;
+  const g = $('fpl');
+  if (!connected) return g.innerHTML = '';
+  if (!canList) return g.innerHTML = '<span class="small">Für die Playlist-Auswahl Spotify einmal <a href="#" id="fspre">neu verbinden</a>.</span>', $('fspre').onclick = e => { e.preventDefault(); spConnect(); };
+  if (!playlists) {
+    g.innerHTML = '<span class="small muted"><span class="spin"></span> Lade deine Playlists …</span>';
+    try {
+      playlists = [];
+      for (let url = '/me/playlists?limit=50'; url && playlists.length < 200;) {
+        const j = await (await spApi('GET', url)).json();
+        playlists.push(...(j.items || []).filter(Boolean));
+        url = j.next?.replace('https://api.spotify.com/v1', '');
+      }
+    } catch (e) { playlists = null; return g.innerHTML = `<span class="small bad">${esc(e.message)}</span>`; }
+  }
+  const cur = plId(fset.playlist);
+  g.innerHTML = playlists.map(p => `<button class="pl${p.id === cur ? ' on' : ''}" data-url="${esc(p.external_urls.spotify)}" title="${esc(p.name)}">`
+    + (p.images?.length ? `<img src="${esc(p.images.at(-1).url)}" alt="" loading="lazy">` : '<span class="ph">♫</span>')
+    + `<span class="an">${esc(p.name)}</span></button>`).join('') || '<span class="small muted">Keine Playlists gefunden.</span>';
+}
+$('fpl').onclick = e => {
+  const url = e.target.closest('[data-url]')?.dataset.url;
+  if (!url) return;
+  fset.playlist = fset.playlist === url ? '' : url; // nochmal antippen = keine Musik
+  $('fplaylist').value = fset.playlist; saveFset(); renderSpotify();
+};
+$('fplaylist').onchange = () => { fset.playlist = $('fplaylist').value.trim(); saveFset(); renderSpotify(); };
+
+async function spConnect() {
+  fset.spotifyId = $('fspid').value.trim() || fset.spotifyId; fset.playlist = $('fplaylist').value.trim(); saveFset();
+  if (!fset.spotifyId) { $('fspsetup').hidden = false; $('fspsetup').open = true; return toast('Erst die Client-ID deiner Spotify-App eintragen.'); }
   const verifier = rnd(64), state = rnd(16);
   const challenge = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))))
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   sessionStorage.spVerifier = verifier; sessionStorage.spState = state;
   location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
     client_id: fset.spotifyId, response_type: 'code', redirect_uri: SP_REDIRECT, state,
-    code_challenge_method: 'S256', code_challenge: challenge, scope: 'user-modify-playback-state user-read-playback-state',
+    code_challenge_method: 'S256', code_challenge: challenge, scope: SP_SCOPE,
   });
-};
+}
+$('fspconnect').onclick = spConnect;
 async function spToken(params) {
   const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: fset.spotifyId, ...params }) });
   if (!r.ok) { sp = {}; localStorage.removeItem('spotify'); throw new Error('Spotify-Anmeldung abgelaufen – im Fokus-Dialog neu verbinden.'); }
   const j = await r.json();
-  sp = { access: j.access_token, refresh: j.refresh_token || sp.refresh, exp: Date.now() + (j.expires_in - 60) * 1000 };
+  sp = { access: j.access_token, refresh: j.refresh_token || sp.refresh, scope: j.scope || sp.scope, exp: Date.now() + (j.expires_in - 60) * 1000 };
   localStorage.spotify = JSON.stringify(sp);
 }
 async function spApi(method, path, body) {
@@ -1274,7 +1361,7 @@ async function spApi(method, path, body) {
   return fetch('https://api.spotify.com/v1' + path, { method, headers: { Authorization: 'Bearer ' + sp.access, ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) });
 }
 async function playSpotify() {
-  const id = fset.playlist.match(/playlist[/:]([A-Za-z0-9]+)/)?.[1];
+  const id = plId(fset.playlist);
   if (!id) return toast('Spotify-Link nicht erkannt. Erwartet: https://open.spotify.com/playlist/…');
   const uri = 'spotify:playlist:' + id;
   if (!sp.refresh) { location.href = uri; return; } // öffnet die Playlist in der Spotify-App
@@ -1291,13 +1378,13 @@ async function playSpotify() {
     toast(r.ok ? '♫ Work-Playlist läuft.' : r.status === 403 ? 'Spotify erlaubt das Starten nur mit Premium.' : 'Spotify-Fehler ' + r.status);
   } catch (e) { toast(esc(e.message)); }
 }
-// Rückkehr von der Spotify-Anmeldung
+// Rückkehr von der Spotify-Anmeldung: Dialog gleich wieder öffnen, damit die Playlist gewählt werden kann
 {
   const q = new URLSearchParams(location.search);
   if (q.get('state') && q.get('state') === sessionStorage.spState) {
     history.replaceState(null, '', SP_REDIRECT);
     if (q.get('code')) spToken({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: SP_REDIRECT, code_verifier: sessionStorage.spVerifier })
-      .then(() => toast('♫ Spotify verbunden – die Playlist startet mit dem Fokus.'), e => toast(esc(e.message)));
+      .then(() => { toast('♫ Spotify verbunden – jetzt deine Work-Playlist antippen.'); openFocus(); }, e => toast(esc(e.message)));
     else toast('Spotify-Verbindung abgebrochen.');
   }
 }

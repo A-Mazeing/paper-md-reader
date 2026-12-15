@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -19,7 +20,7 @@ using System.Windows.Forms;
 
 static class Program
 {
-    const int Version = 1, Port = 47811;
+    const int Version = 2, Port = 47811;
 
     // Only these pages may control the helper.
     static readonly string[] Origins = { "https://a-mazeing.github.io", "http://localhost:8765", "http://127.0.0.1:8765" };
@@ -147,9 +148,7 @@ static class Program
                 }
                 if (method == "GET" && path == "/apps")
                 {
-                    var names = Process.GetProcesses().Where(p => { try { return p.MainWindowHandle != IntPtr.Zero; } catch { return false; } })
-                        .Select(p => p.ProcessName.ToLowerInvariant() + ".exe").Distinct().OrderBy(x => x).ToArray();
-                    Reply(s, 200, origin, Json.Serialize(names));
+                    Reply(s, 200, origin, Json.Serialize(RunningApps()));
                     return;
                 }
                 if (method == "POST" && path == "/state")
@@ -166,6 +165,54 @@ static class Program
             {
                 Debug.WriteLine(e);
             }
+        }
+    }
+
+    // Programs with a visible window: exe name, display name (file description) and icon as PNG data URL.
+    static readonly Dictionary<string, string> Icons = new Dictionary<string, string>();
+    static List<object> RunningApps()
+    {
+        var list = new List<object>();
+        var seen = new HashSet<string>();
+        foreach (Process p in Process.GetProcesses())
+        {
+            try
+            {
+                if (p.MainWindowHandle == IntPtr.Zero || p.MainWindowTitle.Length == 0) continue;
+                string exe = p.ProcessName.ToLowerInvariant();
+                if (Shell.Contains(exe) || exe == "applicationframehost" || !seen.Add(exe)) continue;
+                string name = p.ProcessName, icon = null;
+                try
+                {
+                    string path = p.MainModule.FileName;
+                    string d = FileVersionInfo.GetVersionInfo(path).FileDescription;
+                    if (!string.IsNullOrWhiteSpace(d)) name = d.Trim();
+                    icon = IconOf(path);
+                }
+                catch (Exception) { } // elevated or protected process: name only
+                list.Add(new Dictionary<string, object> { { "exe", exe + ".exe" }, { "name", name }, { "icon", icon } });
+            }
+            catch (Exception) { } // process gone meanwhile
+            finally { p.Dispose(); }
+        }
+        return list.OrderBy(x => (string)((Dictionary<string, object>)x)["name"], StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    static string IconOf(string path)
+    {
+        lock (Icons)
+        {
+            string url;
+            if (Icons.TryGetValue(path, out url)) return url;
+            using (Icon ic = Icon.ExtractAssociatedIcon(path))
+            using (Bitmap bmp = ic.ToBitmap())
+            using (var ms = new MemoryStream())
+            {
+                bmp.Save(ms, ImageFormat.Png);
+                url = "data:image/png;base64," + Convert.ToBase64String(ms.ToArray());
+            }
+            Icons[path] = url;
+            return url;
         }
     }
 
