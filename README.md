@@ -19,6 +19,7 @@ Reine statische Seite ohne Build-Schritt. Die Skripte sind normale `<script defe
 | `js/claude.js` | Zusammenfassung über die Claude API, geführter Lesemodus |
 | `js/focus.js` | Fokusmodus: Dauer, Intervalle, Programm-Sperre über den Helfer |
 | `js/spotify.js` | Spotify-Anmeldung, Playlist-Auswahl, Abspielen, Mini-Player |
+| `js/dragdrop.js` | Ziehen & Ablegen: Dateien in Spalten, Ordner aus dem Explorer |
 | `js/main.js` | Start der Seite |
 | `helper/` | Windows-Helfer für die Programm-Sperre (C#, siehe `helper/README.md`) |
 

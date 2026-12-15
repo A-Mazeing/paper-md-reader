@@ -66,6 +66,11 @@ async function useDir(slot, dir) {
   $('info').textContent = 'Lese Ordner …';
   const out = [];
   await walk(dir, '', out);
+  if (!out.length) {
+    $('info').textContent = summary || 'Kein Ordner geöffnet';
+    toast(`⚠ In „${esc(dir.name)}“ liegen keine .md- oder .pdf-Dateien, auch nicht in Unterordnern.<br><small>Wähle den Ordner, in dem deine Notizen bzw. Papers liegen.</small>`, true);
+    return false;
+  }
   $('info').textContent = 'Lese Notizen …';
   for (const f of out) {
     f.rel = f.path; f.path = slot + '/' + f.rel; f.root = slot;
@@ -74,6 +79,9 @@ async function useDir(slot, dir) {
   out.sort((a, b) => a.rel.localeCompare(b.rel, 'de'));
   roots[slot] = { name: dir.name, handle: dir, files: out, ann: await loadStore(dir, 'ann'), sum: await loadStore(dir, 'sum') };
   rebuild();
+  const n = t => out.filter(f => f.type === t).length;
+  toast(`✓ „${esc(dir.name)}“ ${slot ? 'rechts' : 'links'} geöffnet: ${n('md')} Notizen, ${n('pdf')} PDFs${out.some(f => f.rel.includes('/')) ? ' (mit Unterordnern)' : ''}.`);
+  return true;
 }
 function rebuild() {
   files = roots.flatMap(r => r?.files || []);
@@ -92,16 +100,35 @@ function rebuild() {
   renderList();
   indexPdfs();
 }
-async function pick(slot) {
-  if (!window.showDirectoryPicker) return alert('Bitte Chrome oder Edge verwenden (Ordnerzugriff wird sonst nicht unterstützt).');
-  const dir = await showDirectoryPicker({ id: 'slot' + slot, mode: 'readwrite' }).catch(() => null);
-  if (!dir) return;
+// Ordner übernehmen (aus dem Dialog oder per Ziehen aus dem Explorer) und für ↻ merken
+async function useFolder(slot, dir) {
+  try { if (await dir.requestPermission({ mode: 'readwrite' }) !== 'granted') await dir.requestPermission({ mode: 'read' }); } catch { /* lesend reicht */ }
+  if (!await useDir(slot, dir)) return; // leerer Ordner: Dialog bleibt offen
+  $('pickdlg').hidden = true;
   saved[slot] = dir;
   await kv('readwrite', s => s.put(dir, 'dir' + slot));
-  useDir(slot, dir);
+  updReconnect();
 }
-$('open0').onclick = () => pick(0);
-$('open1').onclick = () => pick(1);
+async function pick(slot) {
+  if (!window.showDirectoryPicker) return alert('Bitte Chrome, Edge oder Opera verwenden (Ordnerzugriff wird sonst nicht unterstützt).');
+  const dir = await showDirectoryPicker({ id: 'slot' + slot, mode: 'readwrite' }).catch(() => null);
+  if (dir) useFolder(slot, dir);
+}
+// Erst erklären: Der Windows-Dialog zeigt nur Ordner, keine Dateien
+function openPick(slot) {
+  $('help').hidden = $('ai').hidden = $('focus').hidden = true;
+  $('pickdlg').hidden = false;
+  $('pickdlg').dataset.slot = slot;
+  $('pickt').textContent = slot ? 'Ordner für rechts (z. B. Papers)' : 'Ordner für links (z. B. Notizen)';
+  const last = saved[slot] && !roots[slot] ? saved[slot].name : '';
+  $('picklast').hidden = !last;
+  $('picklast').querySelector('span').textContent = last;
+}
+$('open0').onclick = () => openPick(0);
+$('open1').onclick = () => openPick(1);
+$('pickx').onclick = () => $('pickdlg').hidden = true;
+$('pickgo').onclick = () => pick(+$('pickdlg').dataset.slot);
+$('picklast').onclick = () => useFolder(+$('pickdlg').dataset.slot, saved[+$('pickdlg').dataset.slot]);
 $('close1').onclick = async () => { roots[1] = saved[1] = null; await kv('readwrite', s => s.delete('dir1')); rebuild(); };
 function updReconnect() {
   const todo = saved.map((d, i) => d && !roots[i] ? d.name : null).filter(Boolean);
@@ -170,7 +197,7 @@ function renderList() {
   const open = new Set(panes.map(p => p.path));
   const html = {}, two = roots[0] && roots[1];
   if (!files.length) {
-    $('list').innerHTML = '<div class="empty">' + icon('folder') + '<b>Noch kein Ordner geöffnet</b><p>Oben auf „Links“ klicken und den Ordner mit deinen Notizen wählen. Liegen die Papers woanders, den zweiten Ordner über „Rechts“ dazunehmen.</p></div>';
+    $('list').innerHTML = '<div class="empty">' + icon('folder') + '<b>Noch kein Ordner geöffnet</b><p>Ordner aus dem Explorer hierher ziehen oder oben auf „Links“ klicken. Liegen die Papers woanders, den zweiten Ordner über „Rechts“ dazunehmen.</p></div>';
     return;
   }
   for (const f of files) {
@@ -187,7 +214,7 @@ function renderList() {
     const author = /^(user|admin(istrator)?|author|owner|unknown|.{0,2})$/i.test(f.meta?.author || '') ? '' : f.meta.author;
     const sub = [author, f.rel].filter(Boolean).join(' · ');
     const refs = f.type !== 'pdf' ? '' : f.refs.length ? `<span class="refs" title="Anzahl Notizen, die auf dieses PDF verlinken">↩ ${noteCount(f)} Notiz${noteCount(f) > 1 ? 'en' : ''}</span>` : '<span class="refs no">nicht zitiert</span>';
-    html[f.root + f.type] = (html[f.root + f.type] || '') + `<div class="item${open.has(f.path) ? ' open' : ''}" data-path="${esc(f.path)}" title="${esc(roots[f.root].name + '/' + f.rel)}"><span class="badge ${f.type}">${f.type.toUpperCase()}</span><div>`
+    html[f.root + f.type] = (html[f.root + f.type] || '') + `<div class="item${open.has(f.path) ? ' open' : ''}" draggable="true" data-path="${esc(f.path)}" title="${esc(roots[f.root].name + '/' + f.rel)}"><span class="badge ${f.type}">${f.type.toUpperCase()}</span><div>`
       + `<div class="t">${hl(label(f), raw)}</div><div class="f">${refs}${annCount(f) ? ` <span class="refs" title="Markierungen und Notizen in diesem PDF">✎ ${annCount(f)}</span>` : ''}${sumOf(f) ? ' <span class="refs" title="Zusammenfassung vorhanden">✦</span>' : ''} ${esc(sub)}</div>`
       + (snip ? `<div class="s">${hl(snip, raw)}</div>` : '') + '</div></div>';
   }
@@ -209,7 +236,7 @@ $('list').addEventListener('toggle', e => {
 }, true);
 $('helpbtn').onclick = () => { $('ai').hidden = $('focus').hidden = true; $('help').hidden = !$('help').hidden; };
 $('helpx').onclick = () => $('help').hidden = true;
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $('help').hidden = $('ai').hidden = $('focus').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('help').hidden = $('ai').hidden = $('focus').hidden = $('pickdlg').hidden = true; });
 $('chips').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   filter = b.dataset.f;

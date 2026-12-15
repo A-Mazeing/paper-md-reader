@@ -120,12 +120,23 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
     <div class="row"><button id="fstart" class="primary">◎ Fokus starten</button></div>
   </div>
 </div>
+<div id="pickdlg" hidden>
+  <div class="annh"><b id="pickt">Ordner wählen</b><button class="icon" id="pickx" title="Schließen"><svg><use href="#i-x"/></svg></button></div>
+  <div class="popb">
+    <div class="dropzone"><svg><use href="#i-folder"/></svg><b>Ordner aus dem Explorer hierher ziehen</b><span class="small muted">am einfachsten: Ordner im Explorer packen und hier loslassen</span></div>
+    <button id="pickgo" class="primary">Ordner im Dialog auswählen …</button>
+    <span class="small muted">Im Auswahl-Dialog von Windows siehst du <b>nur Ordner, keine Dateien</b> – das ist normal. Den Ordner mit deinen Dateien einmal anklicken und „Ordner auswählen“ drücken. Unterordner werden mit durchsucht.</span>
+    <button id="picklast" hidden>↻ Zuletzt benutzt: <span></span></button>
+  </div>
+</div>
+<div id="newcol"><svg><use href="#i-plus"/></svg>Neue Spalte</div>
+<div id="dirhint">Ordner loslassen zum Öffnen</div>
 <div id="help" hidden>
   <div class="annh"><b>Kurzanleitung</b><button class="icon" id="helpx" title="Schließen"><svg><use href="#i-x"/></svg></button></div>
   <dl>
     <dt>Ordner</dt><dd><b>Links</b> = deine Notizen, <b>Rechts</b> = Ordner mit den Papers (optional). ↻ öffnet die zuletzt benutzten wieder.</dd>
     <dt>Liste</dt><dd>Suche (Taste <kbd>/</kbd>) durchsucht Notizen im Volltext, PDFs nach Titel, Autor, ersten Seiten und deinen Markierungen. Abschnitte lassen sich einklappen.</dd>
-    <dt>Notizen</dt><dd>PDF-Link anklicken → PDF öffnet sich daneben auf der Seite (<kbd>Strg</kbd>+Klick: neue Spalte). Zitate in „…“ werden beim Öffnen automatisch im verlinkten PDF gesucht: <b>✓</b> wörtlich, <b>S.≠</b> andere Seite, <b>≈</b> teilweise, <b>✗</b> nicht gefunden, <b>Ü?</b> wohl übersetzt. Marker oder Link anklicken → das Zitat leuchtet im PDF gelb auf. Für Zitate ohne Anführungszeichen: Text markieren → <b>❝ Markiertes prüfen</b>. Rot unterstrichene Links führen ins Leere.</dd>
+    <dt>Notizen</dt><dd>PDF-Link anklicken → PDF öffnet sich daneben auf der Seite (<kbd>Strg</kbd>+Klick: neue Spalte). Dateien lassen sich aus der Liste in jede Spalte ziehen, auch in eine schon belegte, oder rechts auf „Neue Spalte“. Zitate in „…“ werden beim Öffnen automatisch im verlinkten PDF gesucht: <b>✓</b> wörtlich, <b>S.≠</b> andere Seite, <b>≈</b> teilweise, <b>✗</b> nicht gefunden, <b>Ü?</b> wohl übersetzt. Marker oder Link anklicken → das Zitat leuchtet im PDF gelb auf. Für Zitate ohne Anführungszeichen: Text markieren → <b>❝ Markiertes prüfen</b>. Rot unterstrichene Links führen ins Leere.</dd>
     <dt>PDFs</dt><dd>Text auswählen → Farbe, <b>✎ Notiz</b> oder <b>⧉ Zitat</b>. <b>✎</b> oben zeigt alle Markierungen und kopiert sie als Markdown mit Seitenlinks. <b>↩</b> zeigt, wo du das Paper zitierst.</dd>
     <dt>Claude</dt><dd><b>✦ Claude</b> oben: API-Key eintragen. In der PDF-Spalte erstellt <b>✦</b> eine Zusammenfassung; <b>▶ Lesemodus</b> führt durch Zusammenfassung → Abstract → Fazit → ganzes Paper.</dd>
     <dt>Fokus</dt><dd><b>◎ Fokus</b>: Minuten, bis zu einer Uhrzeit oder Intervalle mit Pausen (in der Pause ist nichts gesperrt, die Musik hält an). Programme antippen, die gesperrt oder als einzige erlaubt sein sollen (braucht den Windows-Helfer). Spotify-Playlist antippen; während des Fokus steuert der Mini-Player die Musik.</dd>
@@ -142,6 +153,7 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
 <script defer src="js/claude.js"></script>
 <script defer src="js/focus.js"></script>
 <script defer src="js/spotify.js"></script>
+<script defer src="js/dragdrop.js"></script>
 <script defer src="js/main.js"></script>
 </body>
 </html>

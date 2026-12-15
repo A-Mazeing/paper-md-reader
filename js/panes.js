@@ -11,7 +11,8 @@ function addPane() {
     + `<span class="target" title="Klicks in der Liste öffnen hier">Ziel</span>`
     + `<button class="pg" title="Seite wählen" hidden></button><button class="icon x" title="Spalte schließen">${icon('x')}</button>`
     + `<div class="pt none"></div></div>`
-    + `<div class="pb"><div class="empty">${icon('columns')}<b>Leere Spalte</b><p>Datei in der Liste links wählen.</p></div></div>`;
+    + `<div class="pb"><div class="empty">${icon('columns')}<b>Leere Spalte</b><p>Datei in der Liste anklicken oder hierher ziehen.</p></div></div>`
+    + `<div class="dropov"><span>Hier öffnen</span></div>`;
   const pane = { el };
   el.addEventListener('mousedown', () => setActive(pane));
   el.querySelector('.x').onclick = e => {
