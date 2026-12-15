@@ -1188,7 +1188,7 @@ const helperOn = () => helper('/state', { active: true, mode: fset.mode, apps: f
 // Programm-Kacheln: laufende Programme + bereits gewählte; Klick wählt an/ab
 const HIDDEN_APPS = /^(systemsettings|textinputhost|reader-fokus-helper)\.exe$/;
 function renderApps() {
-  const all = [...new Map([...openApps, ...fset.apps.map(exe => ({ exe, ...fset.appInfo[exe] }))].map(a => [a.exe, a])).values()]
+  const all = [...new Map([...fset.apps.map(exe => ({ exe, ...fset.appInfo[exe] })), ...openApps].map(a => [a.exe, a])).values()]
     .filter(a => !HIDDEN_APPS.test(a.exe) && a.exe !== BROWSER);
   const word = fset.mode === 'allow' ? 'erlaubt' : 'gesperrt';
   $('fapps').className = 'appgrid ' + fset.mode;
@@ -1244,9 +1244,11 @@ async function openFocus() {
   renderApps(); renderSpotify();
   const st = await helper('/status');
   $('fhelper').innerHTML = !st ? '<span class="bad">○</span> Helfer läuft nicht: Die Programm-Sperre braucht ein kleines Windows-Programm. <a href="https://github.com/A-Mazeing/paper-md-reader/tree/main/helper" target="_blank">Anleitung</a>'
-    : st.version < 2 ? '<span class="bad">○</span> Alter Helfer: für Icons <code>install.cmd</code> erneut ausführen.' : '';
+    : st.version < 3 ? '<span class="bad">○</span> Alter Helfer: für Icons und richtige Namen <code>install.cmd</code> erneut ausführen.' : '';
   const apps = st ? await helper('/apps') : null;
   openApps = (apps || []).map(a => typeof a === 'string' ? { exe: a } : a); // Helfer v1 liefert nur Namen
+  for (const a of openApps) if (fset.apps.includes(a.exe) && a.name) fset.appInfo[a.exe] = { name: a.name, icon: a.icon };
+  saveFset();
   renderApps();
 }
 $('focusbtn').onclick = () => $('focus').hidden ? openFocus() : $('focus').hidden = true;

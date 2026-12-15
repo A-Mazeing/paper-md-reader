@@ -16,11 +16,12 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
+using System.Xml;
 using System.Windows.Forms;
 
 static class Program
 {
-    const int Version = 2, Port = 47811;
+    const int Version = 3, Port = 47811;
 
     // Only these pages may control the helper.
     static readonly string[] Origins = { "https://a-mazeing.github.io", "http://localhost:8765", "http://127.0.0.1:8765" };
@@ -181,21 +182,110 @@ static class Program
                 if (p.MainWindowHandle == IntPtr.Zero || p.MainWindowTitle.Length == 0) continue;
                 string exe = p.ProcessName.ToLowerInvariant();
                 if (Shell.Contains(exe) || exe == "applicationframehost" || !seen.Add(exe)) continue;
-                string name = p.ProcessName, icon = null;
+                string name = null, icon = null, title = p.MainWindowTitle;
                 try
                 {
                     string path = p.MainModule.FileName;
-                    string d = FileVersionInfo.GetVersionInfo(path).FileDescription;
-                    if (!string.IsNullOrWhiteSpace(d)) name = d.Trim();
-                    icon = IconOf(path);
+                    string[] pkg = PackageInfo(path); // Store apps: name and logo from AppxManifest.xml
+                    if (pkg != null) { name = pkg[0]; icon = pkg[1]; }
+                    if (name == null)
+                    {
+                        string d = FileVersionInfo.GetVersionInfo(path).FileDescription;
+                        if (!string.IsNullOrWhiteSpace(d) && !LooksTechnical(d.Trim(), p.ProcessName)) name = d.Trim();
+                    }
+                    if (icon == null) icon = IconOf(path);
                 }
-                catch (Exception) { } // elevated or protected process: name only
+                catch (Exception) { } // elevated or protected process: no path
+                // last resort: a short window title ("WhatsApp"), never one with a document name in it
+                if (name == null && title.Length <= 30 && !title.Contains(" - ") && !title.Contains(" – ")) name = title;
+                if (name == null) name = p.ProcessName;
                 list.Add(new Dictionary<string, object> { { "exe", exe + ".exe" }, { "name", name }, { "icon", icon } });
             }
             catch (Exception) { } // process gone meanwhile
             finally { p.Dispose(); }
         }
         return list.OrderBy(x => (string)((Dictionary<string, object>)x)["name"], StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    // "WhatsApp.Root" or "pycharm64" are file names, not names a person would recognise.
+    static bool LooksTechnical(string d, string process)
+    {
+        return d.Equals(process, StringComparison.OrdinalIgnoreCase) && (d.Contains(".") || d.Contains("_") || d.Any(char.IsDigit));
+    }
+
+    // { display name or null, logo data URL or null } for an exe inside an MSIX/Store package, else null.
+    static readonly Dictionary<string, string[]> Packages = new Dictionary<string, string[]>();
+    static string[] PackageInfo(string exePath)
+    {
+        string dir = Path.GetDirectoryName(exePath);
+        while (dir != null && !File.Exists(Path.Combine(dir, "AppxManifest.xml"))) dir = Path.GetDirectoryName(dir);
+        if (dir == null) return null;
+        lock (Packages)
+        {
+            string[] cached;
+            if (Packages.TryGetValue(exePath, out cached)) return cached;
+            var doc = new XmlDocument();
+            doc.Load(Path.Combine(dir, "AppxManifest.xml"));
+            string identity = Attr(doc.SelectSingleNode("//*[local-name()='Identity']"), "Name");
+            string rel = exePath.Substring(dir.Length).TrimStart('\\');
+            XmlNode visual = null;
+            foreach (XmlNode app in doc.SelectNodes("//*[local-name()='Application']"))
+                if (string.Equals(Attr(app, "Executable").Replace('/', '\\'), rel, StringComparison.OrdinalIgnoreCase))
+                    visual = app.SelectSingleNode("*[local-name()='VisualElements']");
+            XmlNode props = doc.SelectSingleNode("//*[local-name()='Properties']");
+            string name = Resolve(Attr(visual, "DisplayName"), dir, identity)
+                ?? Resolve(Text(props, "DisplayName"), dir, identity);
+            string logo = LogoOf(dir, Attr(visual, "Square44x44Logo")) ?? LogoOf(dir, Text(props, "Logo"));
+            if (name != null) name = name.Split(new[] { " – ", " - ", " — ", ": " }, StringSplitOptions.None)[0].Trim(); // "Spotify – Musik und Podcasts"
+            return Packages[exePath] = new[] { name, logo };
+        }
+    }
+
+    static string Attr(XmlNode n, string a)
+    {
+        XmlAttribute x = n == null ? null : n.Attributes[a];
+        return x == null ? "" : x.Value;
+    }
+
+    static string Text(XmlNode n, string child)
+    {
+        XmlNode c = n == null ? null : n.SelectSingleNode("*[local-name()='" + child + "']");
+        return c == null ? "" : c.InnerText.Trim();
+    }
+
+    // "ms-resource:AppTitle" -> the localized text from the package's resources.pri
+    static string Resolve(string value, string dir, string identity)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        if (!value.StartsWith("ms-resource:", StringComparison.OrdinalIgnoreCase)) return value.Trim();
+        string key = value.Substring("ms-resource:".Length);
+        string uri = key.StartsWith("//") ? "ms-resource:" + key
+            : key.StartsWith("/") ? "ms-resource://" + identity + key
+            : "ms-resource://" + identity + "/Resources/" + key;
+        var sb = new StringBuilder(512);
+        int hr = SHLoadIndirectString("@{" + Path.Combine(dir, "resources.pri") + "? " + uri + "}", sb, sb.Capacity, IntPtr.Zero);
+        if (hr != 0 && !key.StartsWith("/"))
+            hr = SHLoadIndirectString("@{" + Path.Combine(dir, "resources.pri") + "? ms-resource://" + identity + "/" + key + "}", sb, sb.Capacity, IntPtr.Zero);
+        return hr == 0 && sb.Length > 0 ? sb.ToString().Trim() : null;
+    }
+
+    // Logos exist in sizes and variants ("AppList.targetsize-48_altform-unplated.png"); take one that fits a 32-48 px tile.
+    static readonly string[] LogoPrefs = {
+        ".targetsize-48_altform-unplated.png", ".targetsize-48.png", ".targetsize-64_altform-unplated.png", ".targetsize-64.png",
+        ".targetsize-32_altform-unplated.png", ".targetsize-32.png", ".scale-200.png", ".scale-100.png", ".png",
+    };
+    static string LogoOf(string dir, string logo)
+    {
+        if (string.IsNullOrWhiteSpace(logo)) return null;
+        string full = Path.Combine(dir, logo), folder = Path.GetDirectoryName(full), stem = Path.GetFileNameWithoutExtension(full);
+        if (!Directory.Exists(folder)) return null;
+        foreach (string suffix in LogoPrefs)
+        {
+            string f = Path.Combine(folder, stem + suffix);
+            if (File.Exists(f)) return "data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(f));
+        }
+        string any = Directory.GetFiles(folder, stem + ".*.png").FirstOrDefault(f => !f.Contains("contrast-"));
+        return any == null ? null : "data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(any));
     }
 
     static string IconOf(string path)
@@ -327,6 +417,7 @@ static class Program
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hwnd, int cmd);
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumWindowsProc callback, IntPtr lParam);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] static extern int SHLoadIndirectString(string source, StringBuilder outBuf, int outSize, IntPtr reserved);
 }
 
 /// <summary>Small, semi-transparent, click-through timer that never takes the focus.</summary>
