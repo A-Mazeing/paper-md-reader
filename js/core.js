@@ -98,6 +98,7 @@ function rebuild() {
   if (roots[0] && roots[1] && panes.length < 2) addPane();
   updReconnect();
   renderList();
+  recheckNotes();
   refreshChecklists();
   indexPdfs();
 }

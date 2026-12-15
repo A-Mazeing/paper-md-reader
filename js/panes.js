@@ -36,16 +36,42 @@ function neighbour(pane, fresh) {
   return fresh || t === pane ? addPane() : t;
 }
 
+// Links prüfen: fehlende Dateien und Seiten jenseits des PDF-Endes rot markieren.
+// Läuft beim Öffnen und erneut, wenn ein Ordner dazukommt (sonst bleiben Links zum zweiten Ordner rot).
+function checkLinks(pane) {
+  const body = pane.el.querySelector('.pb'), pt = pane.el.querySelector('.pt'), bad = [];
+  pt.querySelector('.warn')?.remove();
+  for (const a of body.querySelectorAll('a[href]')) {
+    const href = a.getAttribute('href');
+    if (!isLocal(href)) continue;
+    const t = resolve(pane.path, href), pgN = pageOf(href);
+    const why = !t ? 'Datei nicht gefunden: ' + linkTarget(href) : t.meta?.pages && pgN > t.meta.pages ? `Seite ${pgN} gibt es nicht (PDF hat ${t.meta.pages} Seiten)` : '';
+    a.classList.toggle('bad', !!why);
+    if (why) { a.title = why; bad.push(a); } else if (a.title.startsWith('Datei nicht gefunden') || a.title.startsWith('Seite ')) a.title = '';
+  }
+  if (!bad.length) return;
+  const w = document.createElement('span');
+  w.className = 'warn'; w.textContent = `⚠ ${bad.length} defekte Link${bad.length === 1 ? '' : 's'}`;
+  w.title = 'Klick: zum nächsten springen. Mit der Maus über einen roten Link: Grund anzeigen.';
+  let i = 0; w.onclick = () => bad[i++ % bad.length].scrollIntoView({ block: 'center' });
+  pt.append(w);
+}
+// Nach Ordnerwechsel: Links und Zitate aller offenen Notizen neu prüfen
+function recheckNotes() {
+  for (const p of panes) if (files.find(f => f.path === p.path)?.type === 'md') { checkLinks(p); autoCheck(p); }
+}
+const linkTarget = href => { try { return decodeURIComponent(href.split('#')[0]); } catch { return href.split('#')[0]; } };
+
 // Pfad relativ zur Notiz auflösen; wenn nicht gefunden, Datei gleichen Namens irgendwo im Ordner.
 function resolve(fromPath, href) {
   const from = files.find(f => f.path === fromPath);
   const parts = (from?.rel ?? fromPath).split('/').slice(0, -1);
-  let rel; try { rel = decodeURIComponent(href.split('#')[0]); } catch { rel = href.split('#')[0]; }
-  for (const seg of rel.split('/')) {
+  for (const seg of linkTarget(href).replace(/\\/g, '/').split('/')) {
     if (seg === '..') parts.pop(); else if (seg && seg !== '.') parts.push(seg);
   }
-  const p = parts.join('/');
-  return files.find(f => f.root === from?.root && f.rel === p) || files.find(f => f.name === p.split('/').pop());
+  // wie Windows: Groß-/Kleinschreibung egal, Umlaute in beiden Schreibweisen (NFC/NFD)
+  const key = s => s.normalize('NFC').toLowerCase(), p = key(parts.join('/')), name = p.split('/').pop();
+  return files.find(f => f.root === from?.root && key(f.rel) === p) || files.find(f => key(f.name) === name);
 }
 const isLocal = href => href && !/^(https?:|mailto:|#)/i.test(href);
 
@@ -139,21 +165,7 @@ async function openFile(pane, path, { page, term, linkTo } = {}) {
   pt.append(qp);
   autoCheck(pane);
   refreshChecklists();
-  // Links prüfen: fehlende Dateien und Seiten jenseits des PDF-Endes rot markieren
-  const bad = [];
-  for (const a of body.querySelectorAll('a[href]')) {
-    const href = a.getAttribute('href');
-    if (!isLocal(href)) continue;
-    const t = resolve(path, href), pgN = pageOf(href);
-    const why = !t ? 'Datei nicht gefunden' : t.meta?.pages && pgN > t.meta.pages ? `Seite ${pgN} gibt es nicht (PDF hat ${t.meta.pages} Seiten)` : '';
-    if (why) { a.classList.add('bad'); a.title = why; bad.push(a); }
-  }
-  if (bad.length) {
-    const w = document.createElement('span');
-    w.className = 'warn'; w.textContent = `⚠ ${bad.length} defekte Links`; w.title = 'Klick: zum nächsten springen';
-    let i = 0; w.onclick = () => bad[i++ % bad.length].scrollIntoView({ block: 'center' });
-    pt.append(w);
-  }
+  checkLinks(pane);
   pt.classList.remove('none');
 
   // Sprungziel: Suchbegriff oder Link auf eine bestimmte PDF-Seite
