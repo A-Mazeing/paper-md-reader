@@ -56,7 +56,24 @@
   .chips button.on { background: var(--text); border-color: var(--text); color: var(--surface); }
   .chips small { opacity: .7; }
   #list { overflow: auto; flex: 1; padding: 4px 8px 12px; }
-  #list h4 { position: sticky; top: 0; background: var(--surface); margin: 0; padding: 10px 6px 6px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); z-index: 1; }
+  #list summary { position: sticky; top: 0; background: var(--surface); z-index: 1; list-style: none; cursor: pointer; display: flex; gap: 6px; align-items: center; padding: 10px 6px 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); user-select: none; }
+  #list summary::-webkit-details-marker { display: none; }
+  #list summary::before { content: "▸"; font-size: 10px; }
+  #list details[open] > summary::before { content: "▾"; }
+  #list summary .cnt { background: var(--soft); border-radius: 999px; padding: 0 7px; letter-spacing: 0; }
+  #list summary .fold { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+  .seg { display: inline-flex; }
+  .seg > button { border-radius: 0; }
+  .seg > button + button { margin-left: -1px; }
+  .seg > button:first-child { border-radius: 7px 0 0 7px; }
+  .seg > button:last-child, .seg > button:has(+ [hidden]) { border-radius: 0 7px 7px 0; }
+  .seg small { opacity: .75; font-size: 11px; }
+  .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+  #help { position: fixed; top: 54px; right: 14px; width: 380px; max-height: calc(100vh - 80px); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.18); z-index: 10; }
+  #help dl { margin: 0; padding: 6px 14px 14px; font-size: 13px; }
+  #help dt { font-weight: 650; margin-top: 10px; }
+  #help dd { margin: 2px 0 0; color: var(--sub); }
+  kbd { font: 11px/1 inherit; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 4px; background: var(--soft); }
   .item { display: flex; gap: 10px; padding: 8px; border-radius: 8px; cursor: pointer; }
   .item:hover { background: var(--soft); }
   .item.open { background: var(--accent-soft); }
@@ -115,11 +132,15 @@
   .ph { flex-wrap: wrap; }
   .pt { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; width: 100%; }
   .pt:empty, .pt.none { display: none; }
-  .pt select, .pt button { font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); max-width: 100%; }
+  .pt select, .pt button { font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); max-width: 100%; }
+  .pt select { max-width: 210px; }
+  .pt .seg > button { border-radius: 0; }
+  .pt .seg > button:first-child { border-radius: 7px 0 0 7px; }
+  .pt .seg > button:last-child { border-radius: 0 7px 7px 0; }
   .warn { font-size: 12px; color: var(--pdf); background: var(--pdf-soft); padding: 1px 8px; border-radius: 999px; cursor: pointer; }
   .refs { font-size: 11px; color: var(--md); background: var(--md-soft); padding: 0 6px; border-radius: 999px; white-space: nowrap; }
   .refs.no { color: var(--muted); background: var(--soft); }
-  .note a.bad { background: var(--pdf); color: #fff !important; text-decoration: line-through; }
+  .note a.bad, .note a.bad[href*=".pdf"] { background: none; color: var(--pdf) !important; border: 0; text-decoration: underline wavy var(--pdf); text-underline-offset: 3px; }
   .note .flash, .note mark.hit { outline: 3px solid #f5b400; outline-offset: 2px; border-radius: 3px; }
   #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1d2330; color: #fff; border: 1px solid #3a4250; padding: 10px 16px; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.25); max-width: min(640px, 90vw); font-size: 13.5px; z-index: 8; display: none; }
   #toast.on { display: block; }
@@ -184,14 +205,20 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
 
 <header>
   <div class="brand"><svg><use href="#i-book"/></svg>Paper MD Reader</div>
-  <button id="open0" class="primary" title="Ordner für die linke Seite wählen (z. B. Notizen)"><svg><use href="#i-folder"/></svg>Links: <span>Ordner wählen</span></button>
-  <button id="open1" title="Optional: zweiter Ordner für die rechte Seite (z. B. Papers)"><svg><use href="#i-folder"/></svg>Rechts: <span>optional</span></button>
-  <button id="close1" class="icon" title="Rechten Ordner schließen" hidden><svg><use href="#i-x"/></svg></button>
+  <div class="seg">
+    <button id="open0" class="primary" title="Ordner für die linke Seite wählen (z. B. Notizen)"><svg><use href="#i-folder"/></svg><small>Links</small> <span>Ordner wählen</span></button>
+    <button id="open1" title="Optional: zweiter Ordner für die rechte Seite (z. B. Papers)"><svg><use href="#i-folder"/></svg><small>Rechts</small> <span>optional</span></button>
+    <button id="close1" title="Rechten Ordner schließen" hidden><svg><use href="#i-x"/></svg></button>
+  </div>
   <button id="reconnect" hidden title="Zuletzt benutzte Ordner wieder öffnen"><svg><use href="#i-refresh"/></svg><span></span></button>
-  <button id="toggle" title="Liste ein-/ausblenden"><svg><use href="#i-side"/></svg>Liste</button>
-  <button id="add" title="Weitere Spalte zum Vergleichen"><svg><use href="#i-plus"/></svg>Spalte</button>
+  <span class="sep"></span>
+  <div class="seg">
+    <button id="toggle" title="Liste ein-/ausblenden"><svg><use href="#i-side"/></svg>Liste</button>
+    <button id="add" title="Weitere Spalte zum Vergleichen"><svg><use href="#i-plus"/></svg>Spalte</button>
+  </div>
+  <span class="status" id="info">Kein Ordner geöffnet</span>
   <button id="theme" title="Hell / Dunkel umschalten"></button>
-  <span class="status" id="info">Ordner mit Notizen und PDFs wählen, z. B. 1_Theoretische_Fundierung</span>
+  <button id="helpbtn" title="Kurzanleitung"><b>?</b></button>
   <div id="progress"></div>
 </header>
 <div id="app">
@@ -208,6 +235,16 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
   <main id="panes"></main>
 </div>
 <div id="toast"></div>
+<div id="help" hidden>
+  <div class="annh"><b>Kurzanleitung</b><button class="icon" id="helpx" title="Schließen"><svg><use href="#i-x"/></svg></button></div>
+  <dl>
+    <dt>Ordner</dt><dd><b>Links</b> = deine Notizen, <b>Rechts</b> = Ordner mit den Papers (optional). ↻ öffnet die zuletzt benutzten wieder.</dd>
+    <dt>Liste</dt><dd>Suche (Taste <kbd>/</kbd>) durchsucht Notizen im Volltext, PDFs nach Titel, Autor, ersten Seiten und deinen Markierungen. Abschnitte lassen sich einklappen.</dd>
+    <dt>Notizen</dt><dd>PDF-Link anklicken → PDF öffnet sich daneben auf der Seite (<kbd>Strg</kbd>+Klick: neue Spalte). Zitat markieren → <b>❝ Zitat prüfen</b> sucht den Wortlaut im PDF. Rot unterstrichene Links führen ins Leere.</dd>
+    <dt>PDFs</dt><dd>Text auswählen → Farbe, <b>✎ Notiz</b> oder <b>⧉ Zitat</b>. <b>✎</b> oben zeigt alle Markierungen und kopiert sie als Markdown mit Seitenlinks. <b>↩</b> zeigt, wo du das Paper zitierst.</dd>
+    <dt>Speichern</dt><dd>Markierungen liegen in <code>.paper-reader-markierungen.json</code> im jeweiligen Ordner; die PDFs bleiben unverändert.</dd>
+  </dl>
+</div>
 
 <script type="module">
 import { marked } from 'https://cdn.jsdelivr.net/npm/marked@15.0.7/lib/marked.esm.js';
@@ -290,7 +327,7 @@ function rebuild() {
   urls.forEach(URL.revokeObjectURL); urls.clear(); fullTexts.clear();
   buildRefs();
   const n = t => files.filter(f => f.type === t).length;
-  summary = $('info').textContent = roots.map((r, i) => r && `${SIDE[i]}: ${r.name}`).filter(Boolean).join(' · ') + ` · ${n('md')} Notizen · ${n('pdf')} PDFs`;
+  summary = $('info').textContent = files.length ? `${n('md')} Notizen · ${n('pdf')} PDFs` : 'Kein Ordner geöffnet';
   $('c-md').textContent = n('md'); $('c-pdf').textContent = n('pdf');
   $('c-un').textContent = files.filter(f => f.type === 'pdf' && !f.refs.length).length;
   $('open0').querySelector('span').textContent = roots[0]?.name || 'Ordner wählen';
@@ -372,7 +409,7 @@ const hl = (s, terms) => terms.reduce((h, t) => h.replace(new RegExp('(' + esc(t
 function label(f) {
   if (f.type === 'md') return f.name.replace(/\.md$/i, '');
   const m = f.meta;
-  if (m?.title && m.title.length > 4 && !/^(microsoft word|untitled|\S+\.(docx?|pdf))/i.test(m.title)) return m.title;
+  if (m?.title && m.title.length > 4 && !/^(microsoft word|untitled|doi:|10\.\d{4}|\S+\.(docx?|pdf|tex|dvi)$)/i.test(m.title)) return m.title;
   return m?.text ? m.text.slice(0, 90) : f.name;
 }
 function renderList() {
@@ -394,7 +431,8 @@ function renderList() {
       const at = norm(body).indexOf(terms[0]);
       if (at >= 0) snip = '…' + body.slice(Math.max(0, at - 40), at + 100).replace(/\s+/g, ' ') + '…';
     }
-    const sub = [f.meta?.author, f.rel].filter(Boolean).join(' · ');
+    const author = /^(user|admin(istrator)?|author|owner|unknown|.{0,2})$/i.test(f.meta?.author || '') ? '' : f.meta.author;
+    const sub = [author, f.rel].filter(Boolean).join(' · ');
     const refs = f.type !== 'pdf' ? '' : f.refs.length ? `<span class="refs" title="Anzahl Notizen, die auf dieses PDF verlinken">↩ ${noteCount(f)} Notiz${noteCount(f) > 1 ? 'en' : ''}</span>` : '<span class="refs no">nicht zitiert</span>';
     html[f.root + f.type] = (html[f.root + f.type] || '') + `<div class="item${open.has(f.path) ? ' open' : ''}" data-path="${esc(f.path)}" title="${esc(roots[f.root].name + '/' + f.rel)}"><span class="badge ${f.type}">${f.type.toUpperCase()}</span><div>`
       + `<div class="t">${hl(label(f), raw)}</div><div class="f">${refs}${annCount(f) ? ` <span class="refs" title="Markierungen und Notizen in diesem PDF">✎ ${annCount(f)}</span>` : ''} ${esc(sub)}</div>`
@@ -402,13 +440,23 @@ function renderList() {
   }
   const shown = t => filter === 'all' || filter === t || (filter === 'un' && t === 'pdf');
   let out = '';
+  const cnt = k => (html[k]?.match(/class="item/g) || []).length;
   roots.forEach((r, i) => {
     if (r) for (const t of ['md', 'pdf']) if (shown(t) && r.files.some(f => f.type === t))
-      out += `<h4>${two ? SIDE[i] + ' · ' + esc(r.name) + ' · ' : ''}${t === 'md' ? 'Notizen' : 'Papers'}</h4>${html[i + t] || '<div class="none">Keine Treffer</div>'}`;
+      out += `<details data-k="${i + t}"${collapsed.has(i + t) ? '' : ' open'}><summary>${t === 'md' ? 'Notizen' : 'PDFs'} <span class="cnt">${cnt(i + t)}</span><span class="fold" title="${SIDE[i]}er Ordner">${icon('folder')} ${esc(r.name)}</span></summary>${html[i + t] || '<div class="none">Keine Treffer</div>'}</details>`;
   });
   $('list').innerHTML = out || '<div class="none">Keine Treffer</div>';
 }
 $('q').oninput = renderList;
+const collapsed = new Set(JSON.parse(localStorage.collapsed || '[]'));
+$('list').addEventListener('toggle', e => {
+  const k = e.target.dataset?.k; if (!k) return;
+  e.target.open ? collapsed.delete(k) : collapsed.add(k);
+  localStorage.collapsed = JSON.stringify([...collapsed]);
+}, true);
+$('helpbtn').onclick = () => $('help').hidden = !$('help').hidden;
+$('helpx').onclick = () => $('help').hidden = true;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('help').hidden = true; });
 $('chips').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   filter = b.dataset.f;
@@ -424,7 +472,7 @@ $('list').onclick = e => {
   open(pane, f.path, { term: $('q').value.trim().split(/\s+/)[0] });
 };
 $('toggle').onclick = () => $('side').classList.toggle('hidden');
-const themeLabel = () => $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? '☀ Hell' : '☾ Dunkel';
+const themeLabel = () => $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';
 $('theme').onclick = () => { localStorage.theme = document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; themeLabel(); };
 themeLabel();
 document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('q').focus(); } });
@@ -439,7 +487,7 @@ function addPane() {
     + `<span class="target" title="Klicks in der Liste öffnen hier">Ziel</span>`
     + `<button class="pg" title="Seite wählen" hidden></button><button class="icon x" title="Spalte schließen">${icon('x')}</button>`
     + `<div class="pt none"></div></div>`
-    + `<div class="pb"><div class="empty">${icon('columns')}<b>Leere Spalte</b><p>Datei in der Liste links anklicken – sie öffnet sich in der blau markierten Spalte. PDF-Links in Notizen öffnen sich in der Spalte daneben, mit Strg+Klick in einer neuen.</p></div></div>`;
+    + `<div class="pb"><div class="empty">${icon('columns')}<b>Leere Spalte</b><p>Datei in der Liste links wählen.</p></div></div>`;
   const pane = { el };
   el.addEventListener('mousedown', () => setActive(pane));
   el.querySelector('.x').onclick = e => {
@@ -501,11 +549,12 @@ async function open(pane, path, { page, term, linkTo } = {}) {
   pt.innerHTML = ''; pt.classList.add('none');
   renderList();
   if (f.type === 'pdf') {
-    const btn = (text, title, fn) => { const b = document.createElement('button'); b.innerHTML = text; b.title = title; b.onclick = fn; pt.append(b); };
+    const btn = (text, title, fn, to = pt) => { const b = document.createElement('button'); b.innerHTML = text; b.title = title; b.onclick = fn; to.append(b); };
+    const zg = document.createElement('span'); zg.className = 'seg'; pt.append(zg);
     const zoom = k => { const v = pane.pdf?.viewer; if (!v) return; pane.pdf.fit = !k; if (k) v.currentScale = Math.min(4, Math.max(0.3, v.currentScale * k)); else v.currentScaleValue = 'page-width'; };
-    btn('−', 'Verkleinern', () => zoom(1 / 1.2));
-    btn('+', 'Vergrößern', () => zoom(1.2));
-    btn('↔', 'Seitenbreite', () => zoom(0));
+    btn('−', 'Verkleinern', () => zoom(1 / 1.2), zg);
+    btn('↔', 'Seitenbreite', () => zoom(0), zg);
+    btn('+', 'Vergrößern', () => zoom(1.2), zg);
     btn(`✎ Markierungen <span class="annc">${annCount(f)}</span>`, 'Liste der Markierungen und Notizen ein-/ausblenden', () => {
       const p = pane.el.querySelector('.annp'); if (!p) return; p.hidden = !p.hidden; renderPanel(pane);
     });
@@ -517,7 +566,7 @@ async function open(pane, path, { page, term, linkTo } = {}) {
     if (f.refs?.length) {
       const sel = document.createElement('select');
       sel.title = 'Stellen in deinen Notizen, die auf dieses PDF verlinken';
-      sel.innerHTML = `<option value="">↩ zitiert in ${noteCount(f)} Notiz(en), ${f.refs.length} Stellen …</option>`
+      sel.innerHTML = `<option value="">↩ ${f.refs.length}× zitiert</option>`
         + f.refs.map((r, i) => `<option value="${i}">${esc(r.from.split('/').pop().replace(/\.md$/i, ''))}${r.page ? ' – S. ' + r.page : ''}</option>`).join('');
       sel.onchange = () => { const r = f.refs[sel.value]; sel.value = ''; if (r) open(neighbour(pane), r.from, { linkTo: { path, page: r.page } }); };
       pt.append(sel);
