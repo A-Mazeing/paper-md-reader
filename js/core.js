@@ -44,11 +44,13 @@ const pageOf = href => +(href.split('#')[1] || '').match(/page=(\d+)/)?.[1] || n
 // Für jedes PDF: welche Notizen darauf verlinken (mit Seite)
 function buildRefs() {
   for (const f of files) if (f.type === 'pdf') f.refs = [];
-  for (const m of files) if (m.type === 'md')
+  for (const m of files) if (m.type === 'md') {
+    m.cites = 0;
     for (const [, href, page] of m.text.matchAll(PDF_LINK)) {
       const p = resolve(m.path, href);
-      if (p?.type === 'pdf') p.refs.push({ from: m.path, page: +page || null });
+      if (p?.type === 'pdf') { p.refs.push({ from: m.path, page: +page || null }); m.cites++; }
     }
+  }
 }
 const noteCount = f => new Set(f.refs?.map(r => r.from)).size;
 
@@ -202,7 +204,11 @@ function renderList() {
     $('list').innerHTML = '<div class="empty">' + icon('folder') + '<b>Noch kein Ordner geöffnet</b><p>Ordner aus dem Explorer hierher ziehen oder oben auf „Links“ klicken. Liegen die Papers woanders, den zweiten Ordner über „Rechts“ dazunehmen.</p></div>';
     return;
   }
-  for (const f of files) {
+  // PDFs: wie oft aus Notizen verlinkt; Notizen: wie viele PDF-Belege sie enthalten
+  const citeN = f => f.type === 'pdf' ? f.refs.length : f.cites || 0;
+  const sorted = sortBy === 'cited' ? [...files].sort((a, b) => citeN(b) - citeN(a))
+    : sortBy === 'az' ? [...files].sort((a, b) => label(a).localeCompare(label(b), 'de')) : files;
+  for (const f of sorted) {
     if (filter === 'un' ? f.type !== 'pdf' || f.refs.length : filter !== 'all' && f.type !== filter) continue;
     // Notizen werden im Volltext durchsucht, PDFs über Titel, Autor und die ersten 2 Seiten
     const hay = f.hay ??= norm([f.rel, f.text, f.meta?.title, f.meta?.author, f.meta?.text, ...(roots[f.root].ann[f.rel] || []).map(a => a.text + ' ' + a.note), sumOf(f)?.title, sumOf(f)?.summary].join(' '));
@@ -215,7 +221,8 @@ function renderList() {
     }
     const author = /^(user|admin(istrator)?|author|owner|unknown|.{0,2})$/i.test(f.meta?.author || '') ? '' : f.meta.author;
     const sub = [author, f.rel].filter(Boolean).join(' · ');
-    const refs = f.type !== 'pdf' ? '' : f.refs.length ? `<span class="refs" title="Anzahl Notizen, die auf dieses PDF verlinken">↩ ${noteCount(f)} Notiz${noteCount(f) > 1 ? 'en' : ''}</span>` : '<span class="refs no">nicht zitiert</span>';
+    const refs = f.type !== 'pdf' ? (f.cites ? `<span class="refs" title="PDF-Belege (Links auf PDFs) in dieser Notiz">❝ ${f.cites} Beleg${f.cites > 1 ? 'e' : ''}</span>` : '')
+      : f.refs.length ? `<span class="refs" title="${f.refs.length}× aus ${noteCount(f)} Notiz${noteCount(f) > 1 ? 'en' : ''} verlinkt">↩ ${f.refs.length}× · ${noteCount(f)} Notiz${noteCount(f) > 1 ? 'en' : ''}</span>` : '<span class="refs no">nicht zitiert</span>';
     html[f.root + f.type] = (html[f.root + f.type] || '') + `<div class="item${open.has(f.path) ? ' open' : ''}" draggable="true" data-path="${esc(f.path)}" title="${esc(roots[f.root].name + '/' + f.rel)}"><span class="badge ${f.type}">${f.type.toUpperCase()}</span><div>`
       + `<div class="t">${hl(label(f), raw)}</div><div class="f">${refs}${annCount(f) ? ` <span class="refs" title="Markierungen und Notizen in diesem PDF">✎ ${annCount(f)}</span>` : ''}${sumOf(f) ? ' <span class="refs" title="Zusammenfassung vorhanden">✦</span>' : ''} ${esc(sub)}</div>`
       + (snip ? `<div class="s">${hl(snip, raw)}</div>` : '') + '</div></div>';
@@ -230,6 +237,9 @@ function renderList() {
   $('list').innerHTML = out || '<div class="none">Keine Treffer</div>';
 }
 $('q').oninput = renderList;
+let sortBy = localStorage.sortBy || 'folder';
+$('sort').value = sortBy;
+$('sort').onchange = () => { sortBy = localStorage.sortBy = $('sort').value; renderList(); };
 const collapsed = new Set(JSON.parse(localStorage.collapsed || '[]'));
 $('list').addEventListener('toggle', e => {
   const k = e.target.dataset?.k; if (!k) return;

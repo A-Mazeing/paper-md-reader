@@ -64,7 +64,7 @@ async function openPdf(pane, f, page) {
   eventBus.on('pagerendered', e => drawHl(pane, e.pageNumber));
   eventBus.on('pagechanging', e => { pane.page = e.pageNumber; pane.el.querySelector('.pg').textContent = `S. ${e.pageNumber} / ${doc.numPages}`; });
   viewer.setDocument(doc); linkService.setDocument(doc);
-  new ResizeObserver(() => { if (pane.pdf?.viewer === viewer && pane.pdf.fit) viewer.currentScaleValue = 'page-width'; }).observe(container);
+  new ResizeObserver(() => { if (pane.pdf?.viewer === viewer && pane.pdf.fit && container.clientWidth > 0) viewer.currentScaleValue = 'page-width'; }).observe(container);
   container.addEventListener('mouseup', () => setTimeout(() => selTools(pane)));
   container.addEventListener('click', e => clickHl(pane, e));
   container.addEventListener('scroll', () => tools.hidden = true);

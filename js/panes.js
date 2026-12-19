@@ -9,12 +9,16 @@ function addPane() {
   el.className = 'pane';
   el.innerHTML = `<div class="ph"><div class="titles" draggable="true" title="Ziehen, um die Spalte zu verschieben"><div class="title">Leere Spalte</div><div class="sub">Datei links wählen</div></div>`
     + `<span class="target" title="Klicks in der Liste öffnen hier">Ziel</span>`
-    + `<button class="pg" title="Seite wählen" hidden></button><button class="icon x" title="Spalte schließen">${icon('x')}</button>`
+    + `<button class="pg" title="Seite wählen" hidden></button><button class="mini" title="Spalte einklappen (mehr Platz für die anderen)">⇤</button><button class="icon x" title="Spalte schließen">${icon('x')}</button>`
     + `<div class="pt none"></div></div>`
     + `<div class="pb"><div class="empty">${icon('columns')}<b>Leere Spalte</b><p>Datei in der Liste anklicken oder hierher ziehen.</p></div></div>`
     + `<div class="dropov"><span class="o1">Hier öffnen</span><span class="o2">Hierhin verschieben</span></div>`;
   const pane = { el };
   el.addEventListener('mousedown', () => setActive(pane));
+  // Einklappen: Spalte wird zur schmalen Leiste, Klick darauf klappt wieder auf
+  const fold = on => { el.classList.toggle('min', on); el.querySelector('.mini').title = on ? 'Spalte aufklappen' : 'Spalte einklappen (mehr Platz für die anderen)'; };
+  el.querySelector('.mini').onclick = e => { e.stopPropagation(); fold(!el.classList.contains('min')); };
+  el.addEventListener('click', () => el.classList.contains('min') && fold(false));
   el.querySelector('.x').onclick = e => {
     e.stopPropagation();
     if (panes.length === 1) return;

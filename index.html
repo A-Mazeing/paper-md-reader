@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Paper MD Reader</title>
-<link rel="stylesheet" href="css/app.css?v=20261216c">
+<link rel="stylesheet" href="css/app.css?v=20261219b">
 <script>
 // Farbschema vor dem ersten Zeichnen setzen (kein Aufblitzen); Standard folgt dem System
 document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -59,6 +59,7 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
       <button data-f="md">Notizen <small id="c-md"></small></button>
       <button data-f="pdf">PDFs <small id="c-pdf"></small></button>
       <button data-f="un" title="PDFs, auf die keine Notiz verlinkt">Nicht zitiert <small id="c-un"></small></button>
+      <select id="sort" title="Liste sortieren"><option value="folder">Ordner</option><option value="cited">Meist zitiert</option><option value="az">A–Z</option></select>
     </div>
     <div id="list"></div>
   </aside>
@@ -136,8 +137,8 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
   <div class="annh"><b>Kurzanleitung</b><button class="icon" id="helpx" title="Schließen"><svg><use href="#i-x"/></svg></button></div>
   <dl>
     <dt>Ordner</dt><dd><b>Links</b> = deine Notizen, <b>Rechts</b> = Ordner mit den Papers (optional). ↻ öffnet die zuletzt benutzten wieder.</dd>
-    <dt>Liste</dt><dd>Suche (Taste <kbd>/</kbd>) durchsucht Notizen im Volltext, PDFs nach Titel, Autor, ersten Seiten und deinen Markierungen. Abschnitte lassen sich einklappen.</dd>
-    <dt>Notizen</dt><dd>PDF-Link anklicken → PDF öffnet sich daneben auf der Seite (<kbd>Strg</kbd>+Klick: neue Spalte). Dateien lassen sich aus der Liste in jede Spalte ziehen, auch in eine schon belegte, oder rechts auf „Neue Spalte“. Spalten am Titel packen und verschieben, um die Reihenfolge zu ändern. Zitate in „…“ werden beim Öffnen automatisch im verlinkten PDF gesucht: <b>✓</b> wörtlich, <b>S.≠</b> andere Seite, <b>≈</b> teilweise, <b>✗</b> nicht gefunden, <b>Ü?</b> wohl übersetzt. Marker oder Link anklicken → das Zitat leuchtet im PDF gelb auf. Für Zitate ohne Anführungszeichen: Text markieren → <b>❝ Markiertes prüfen</b>. Rot unterstrichene Links führen ins Leere.</dd>
+    <dt>Liste</dt><dd>Sortierung „Meist zitiert“: PDFs nach Anzahl Links aus deinen Notizen, Notizen nach Anzahl ihrer PDF-Belege. Suche (Taste <kbd>/</kbd>) durchsucht Notizen im Volltext, PDFs nach Titel, Autor, ersten Seiten und deinen Markierungen. Abschnitte lassen sich einklappen.</dd>
+    <dt>Notizen</dt><dd>PDF-Link anklicken → PDF öffnet sich daneben auf der Seite (<kbd>Strg</kbd>+Klick: neue Spalte). Dateien lassen sich aus der Liste in jede Spalte ziehen, auch in eine schon belegte, oder rechts auf „Neue Spalte“. Spalten am Titel packen und verschieben, um die Reihenfolge zu ändern. <b>⇤</b> klappt eine Spalte zur schmalen Leiste ein (z. B. die Notiz, um das Paper breit zu lesen); Klick auf die Leiste klappt sie wieder auf. Zitate in „…“ werden beim Öffnen automatisch im verlinkten PDF gesucht: <b>✓</b> wörtlich, <b>S.≠</b> andere Seite, <b>≈</b> teilweise, <b>✗</b> nicht gefunden, <b>Ü?</b> wohl übersetzt. Marker oder Link anklicken → das Zitat leuchtet im PDF gelb auf. Für Zitate ohne Anführungszeichen: Text markieren → <b>❝ Markiertes prüfen</b>. Rot unterstrichene Links führen ins Leere.</dd>
     <dt>§ Zitate</dt><dd>Ein <b>§</b> direkt vor einem Zitat (z. B. <code>§„…“</code>) markiert es für die Checkliste; in Obsidian & Co. bleibt es ein normales Zeichen. <b>§ Zitate</b> oben öffnet die Checkliste als Spalte: Zitat anklicken → PDF mit gelb markierter Stelle daneben, dann abhaken. Das § in der Notiz anklicken hakt ebenfalls ab. Gespeichert wird in <code>.paper-reader-zitate.json</code>.</dd>
     <dt>PDFs</dt><dd>Text auswählen → Farbe, <b>✎ Notiz</b> oder <b>⧉ Zitat</b>. <b>✎</b> oben zeigt alle Markierungen und kopiert sie als Markdown mit Seitenlinks. <b>↩</b> zeigt, wo du das Paper zitierst.</dd>
     <dt>Claude</dt><dd><b>✦ Claude</b> oben: API-Key eintragen. In der PDF-Spalte erstellt <b>✦</b> eine Zusammenfassung; <b>▶ Lesemodus</b> führt durch Zusammenfassung → Abstract → Fazit → ganzes Paper.</dd>
@@ -148,15 +149,15 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
 
 <!-- Alle Skripte teilen sich einen globalen Bereich und laufen in dieser Reihenfolge (defer). -->
 <script defer src="https://cdn.jsdelivr.net/npm/marked@15.0.7/lib/marked.umd.js"></script>
-<script defer src="js/core.js?v=20261216c"></script>
-<script defer src="js/panes.js?v=20261216c"></script>
-<script defer src="js/pdf.js?v=20261216c"></script>
-<script defer src="js/quotes.js?v=20261216c"></script>
-<script defer src="js/checklist.js?v=20261216c"></script>
-<script defer src="js/claude.js?v=20261216c"></script>
-<script defer src="js/focus.js?v=20261216c"></script>
-<script defer src="js/spotify.js?v=20261216c"></script>
-<script defer src="js/dragdrop.js?v=20261216c"></script>
-<script defer src="js/main.js?v=20261216c"></script>
+<script defer src="js/core.js?v=20261219b"></script>
+<script defer src="js/panes.js?v=20261219b"></script>
+<script defer src="js/pdf.js?v=20261219b"></script>
+<script defer src="js/quotes.js?v=20261219b"></script>
+<script defer src="js/checklist.js?v=20261219b"></script>
+<script defer src="js/claude.js?v=20261219b"></script>
+<script defer src="js/focus.js?v=20261219b"></script>
+<script defer src="js/spotify.js?v=20261219b"></script>
+<script defer src="js/dragdrop.js?v=20261219b"></script>
+<script defer src="js/main.js?v=20261219b"></script>
 </body>
 </html>
