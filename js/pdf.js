@@ -39,7 +39,7 @@ const getViewerLib = () => viewerLibP ??= getPdfjs().then(m => {
   document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="${PDFJS_WEB}pdf_viewer.css">`);
   return import(PDFJS_WEB + 'pdf_viewer.mjs');
 });
-function closePdf(pane) { pane.pdf?.doc.destroy(); pane.pdf = null; }
+function closePdf(pane) { if (speaking?.pane === pane) stopSpeak(); pane.pdf?.doc.destroy(); pane.pdf = null; }
 
 async function openPdf(pane, f, page) {
   if (pane.pdf?.f === f) {

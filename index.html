@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Paper MD Reader</title>
-<link rel="stylesheet" href="css/app.css?v=20261219b">
+<link rel="stylesheet" href="css/app.css?v=20261219c">
 <script>
 // Farbschema vor dem ersten Zeichnen setzen (kein Aufblitzen); Standard folgt dem System
 document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -141,7 +141,7 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
     <dt>Notizen</dt><dd>PDF-Link anklicken → PDF öffnet sich daneben auf der Seite (<kbd>Strg</kbd>+Klick: neue Spalte). Dateien lassen sich aus der Liste in jede Spalte ziehen, auch in eine schon belegte, oder rechts auf „Neue Spalte“. Spalten am Titel packen und verschieben, um die Reihenfolge zu ändern. <b>⇤</b> klappt eine Spalte zur schmalen Leiste ein (z. B. die Notiz, um das Paper breit zu lesen); Klick auf die Leiste klappt sie wieder auf. Zitate in „…“ werden beim Öffnen automatisch im verlinkten PDF gesucht: <b>✓</b> wörtlich, <b>S.≠</b> andere Seite, <b>≈</b> teilweise, <b>✗</b> nicht gefunden, <b>Ü?</b> wohl übersetzt. Marker oder Link anklicken → das Zitat leuchtet im PDF gelb auf. Für Zitate ohne Anführungszeichen: Text markieren → <b>❝ Markiertes prüfen</b>. Rot unterstrichene Links führen ins Leere.</dd>
     <dt>§ Zitate</dt><dd>Ein <b>§</b> direkt vor einem Zitat (z. B. <code>§„…“</code>) markiert es für die Checkliste; in Obsidian & Co. bleibt es ein normales Zeichen. <b>§ Zitate</b> oben öffnet die Checkliste als Spalte: Zitat anklicken → PDF mit gelb markierter Stelle daneben, dann abhaken. Das § in der Notiz anklicken hakt ebenfalls ab. Gespeichert wird in <code>.paper-reader-zitate.json</code>.</dd>
     <dt>PDFs</dt><dd>Text auswählen → Farbe, <b>✎ Notiz</b> oder <b>⧉ Zitat</b>. <b>✎</b> oben zeigt alle Markierungen und kopiert sie als Markdown mit Seitenlinks. <b>↩</b> zeigt, wo du das Paper zitierst.</dd>
-    <dt>Claude</dt><dd><b>✦ Claude</b> oben: API-Key eintragen. In der PDF-Spalte erstellt <b>✦</b> eine Zusammenfassung; <b>▶ Lesemodus</b> führt durch Zusammenfassung → Abstract → Fazit → ganzes Paper.</dd>
+    <dt>Claude</dt><dd><b>✦ Claude</b> oben: API-Key eintragen. In der PDF-Spalte erstellt <b>✦</b> eine Zusammenfassung; <b>▶ Lesemodus</b> führt durch Zusammenfassung → Abstract → Fazit → ganzes Paper. <b>🔊</b> in der Lesemodus-Leiste liest die Zusammenfassung bzw. das PDF ab der aktuellen Seite vor (Sprache Auto/DE/EN daneben, nochmal klicken = Stopp).</dd>
     <dt>Fokus</dt><dd><b>◎ Fokus</b>: Minuten, bis zu einer Uhrzeit oder Intervalle mit Pausen (in der Pause ist nichts gesperrt, die Musik hält an). Programme antippen, die gesperrt oder als einzige erlaubt sein sollen (braucht den Windows-Helfer). Spotify-Playlist antippen; während des Fokus steuert der Mini-Player die Musik.</dd>
     <dt>Speichern</dt><dd>Markierungen und Zusammenfassungen liegen in <code>.paper-reader-markierungen.json</code> und <code>.paper-reader-zusammenfassungen.json</code> im jeweiligen Ordner; die PDFs bleiben unverändert.</dd>
   </dl>
@@ -149,15 +149,15 @@ document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(pre
 
 <!-- Alle Skripte teilen sich einen globalen Bereich und laufen in dieser Reihenfolge (defer). -->
 <script defer src="https://cdn.jsdelivr.net/npm/marked@15.0.7/lib/marked.umd.js"></script>
-<script defer src="js/core.js?v=20261219b"></script>
-<script defer src="js/panes.js?v=20261219b"></script>
-<script defer src="js/pdf.js?v=20261219b"></script>
-<script defer src="js/quotes.js?v=20261219b"></script>
-<script defer src="js/checklist.js?v=20261219b"></script>
-<script defer src="js/claude.js?v=20261219b"></script>
-<script defer src="js/focus.js?v=20261219b"></script>
-<script defer src="js/spotify.js?v=20261219b"></script>
-<script defer src="js/dragdrop.js?v=20261219b"></script>
-<script defer src="js/main.js?v=20261219b"></script>
+<script defer src="js/core.js?v=20261219c"></script>
+<script defer src="js/panes.js?v=20261219c"></script>
+<script defer src="js/pdf.js?v=20261219c"></script>
+<script defer src="js/quotes.js?v=20261219c"></script>
+<script defer src="js/checklist.js?v=20261219c"></script>
+<script defer src="js/claude.js?v=20261219c"></script>
+<script defer src="js/focus.js?v=20261219c"></script>
+<script defer src="js/spotify.js?v=20261219c"></script>
+<script defer src="js/dragdrop.js?v=20261219c"></script>
+<script defer src="js/main.js?v=20261219c"></script>
 </body>
 </html>

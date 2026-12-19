@@ -115,15 +115,73 @@ function readMode(pane, step) {
   const f = pane.pdf?.f, bar = pane.el.querySelector('.rmbar');
   if (!f || !bar) return;
   step = Math.max(0, Math.min(3, step ?? +(localStorage[rmKey(f)] || 0)));
+  if (speaking?.pane === pane) stopSpeak();
   localStorage[rmKey(f)] = step;
   bar.hidden = false;
-  bar.innerHTML = '<b>Lesemodus</b>' + STEPS.map((s, i) => `<button data-s="${i}" title="${s}" class="${i === step ? 'on' : i < step ? 'done' : ''}">${i < step ? '✓' : i + 1}${i === step ? ' ' + s : ''}</button>`).join('<span class="arr">›</span>')
+  bar.innerHTML = '<b>Lesemodus</b>'
+    + `<button class="tts" title="${step ? 'PDF ab der aktuellen Seite vorlesen' : 'Zusammenfassung vorlesen'} (nochmal klicken = Stopp)">🔊</button>`
+    + `<select class="ttsl" title="Sprache der Vorlesestimme">${[['auto', 'Auto'], ['de', 'DE'], ['en', 'EN']].map(([v, t]) => `<option value="${v}"${(localStorage.ttsLang || 'auto') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`
+    + STEPS.map((s, i) => `<button data-s="${i}" title="${s}" class="${i === step ? 'on' : i < step ? 'done' : ''}">${i < step ? '✓' : i + 1}${i === step ? ' ' + s : ''}</button>`).join('<span class="arr">›</span>')
     + `<span class="sp"></span>${step < 3 ? `<button class="primary" data-s="${step + 1}" title="Weiter: ${STEPS[step + 1]}">Weiter →</button>` : ''}<button class="icon" data-s="x" title="Lesemodus schließen">${icon('x')}</button>`;
-  bar.onclick = e => { const s = e.target.closest('[data-s]')?.dataset.s; if (s === 'x') bar.hidden = true; else if (s) readMode(pane, +s); };
+  bar.onclick = e => {
+    if (e.target.closest('.tts')) return speak(pane, step, e.target.closest('.tts'));
+    const s = e.target.closest('[data-s]')?.dataset.s;
+    if (s === 'x') { bar.hidden = true; if (speaking?.pane === pane) stopSpeak(); } else if (s) readMode(pane, +s);
+  };
+  bar.querySelector('.ttsl').onchange = e => localStorage.ttsLang = e.target.value;
   if (step === 0) { showSide(pane, 'sump', true); if (!sumOf(f) && !running.has(f.path)) summarize(f); return; }
   showSide(pane, 'sump', false);
   if (step === 3) { pane.pdf.viewer.currentPageNumber = 1; return toast('Jetzt das ganze Paper lesen – Wichtiges markieren und mit ✎ kommentieren.'); }
   goSection(pane, step === 1 ? 'abstract' : 'conclusion');
+}
+// Vorlesen: Sprachausgabe des Browsers (unter Windows die installierten Stimmen, in Edge zusätzlich die „Natural“-Stimmen).
+// Schritt 1 liest die Zusammenfassung, sonst das PDF ab der aktuellen Seite; das PDF blättert mit.
+let speaking = null;
+const isDe = t => (t.match(/\b(und|der|die|das|nicht|ist|eine?|mit|auf|sich|dass|werden|wird|für)\b/gi) || []).length
+  > (t.match(/\b(the|and|of|is|are|with|that|this|for|to|in)\b/gi) || []).length;
+function voiceFor(lang) {
+  const vs = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(lang));
+  return vs.find(v => /natural|online/i.test(v.name)) || vs.find(v => /google/i.test(v.name)) || vs.find(v => v.localService) || vs[0];
+}
+function stopSpeak() {
+  if (!speaking) return;
+  speaking.stop = true; speechSynthesis.cancel();
+  speaking.btn.textContent = '🔊'; speaking = null;
+}
+async function speak(pane, step, btn) {
+  const again = speaking?.pane === pane;
+  stopSpeak(); if (again) return; // zweiter Klick = Stopp
+  if (!window.speechSynthesis) return toast('Dieser Browser hat keine Sprachausgabe.');
+  if (!speechSynthesis.getVoices().length) await new Promise(r => { speechSynthesis.onvoiceschanged = r; setTimeout(r, 1500); });
+  const me = speaking = { pane, btn };
+  btn.textContent = '■';
+  // kurze Stücke: lange Äußerungen bricht Chrome nach ~15 s ab
+  const say = (text, lang) => new Promise(res => {
+    const u = me.u = new SpeechSynthesisUtterance(text), v = voiceFor(lang);
+    if (!v) { toast(`Keine ${lang === 'de' ? 'deutsche' : 'englische'} Stimme installiert – Windows-Einstellungen › Zeit und Sprache › Sprache › Sprachpaket mit Sprachausgabe hinzufügen.`); me.stop = true; return res(); }
+    u.voice = v; u.lang = v.lang; u.onend = u.onerror = res;
+    speechSynthesis.speak(u);
+  });
+  // Sprache je Seite bzw. Zusammenfassung bestimmen, nicht je Satz (kurze Sätze würden sonst springen)
+  const read = async text => {
+    const lang = localStorage.ttsLang && localStorage.ttsLang !== 'auto' ? localStorage.ttsLang : isDe(text) ? 'de' : 'en';
+    // nur vor Leerzeichen trennen: „e.g.“ oder „uni.edu“ bleiben ganz
+    for (const s of text.split(/(?<=[.!?;:])\s+/)) { if (me.stop) return; if (s.trim().length > 1) await say(s, lang); }
+  };
+  if (step === 0) {
+    const s = sumOf(pane.pdf.f)?.summary;
+    if (!s) { stopSpeak(); return toast('Noch keine Zusammenfassung – erst erstellen lassen.'); }
+    await read(s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*#_>`]/g, ''));
+  } else {
+    const { doc, viewer } = pane.pdf;
+    for (let p = viewer.currentPageNumber; p <= doc.numPages && !me.stop; p++) {
+      if (p !== viewer.currentPageNumber) viewer.currentPageNumber = p;
+      const items = (await (await doc.getPage(p)).getTextContent()).items;
+      // Silbentrennung am Zeilenende zusammenfügen
+      await read(items.map(it => it.str + (it.hasEOL ? '\n' : '')).join('').replace(/-\n(?=\p{Ll})/gu, '').replace(/\s+/g, ' '));
+    }
+  }
+  if (speaking === me) stopSpeak();
 }
 async function goSection(pane, which) {
   const f = pane.pdf.f;

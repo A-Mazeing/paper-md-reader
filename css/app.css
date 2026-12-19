@@ -103,6 +103,7 @@ header { display: flex; gap: 8px; align-items: center; padding: 8px 14px; backgr
 .rmbar button.done { color: var(--muted); }
 .rmbar .arr { color: var(--muted); }
 .rmbar .sp { flex: 1; }
+.rmbar .ttsl { font-size: 12px; padding: 1px 4px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); margin-right: 6px; }
 .pdfwrap:has(.rmbar:not([hidden])) .vc, .pdfwrap:has(.rmbar:not([hidden])) .annp { top: 40px; }
 .sumb { font-size: 13px; line-height: 1.5; }
 .sumb p { margin: 8px 0; } .sumb ul { padding-left: 18px; margin: 4px 0; }
