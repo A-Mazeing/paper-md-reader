@@ -80,7 +80,7 @@ function resolve(fromPath, href) {
 const isLocal = href => href && !/^(https?:|mailto:|#)/i.test(href);
 
 async function onLink(e, pane) {
-  if (pane.path === CHK) return; // Checkliste hat eigene Klicks
+  if (pane.path === CHK || pane.path === TODO) return; // eigene Klicks
   const sg = e.target.closest('.sig[data-key]');
   if (sg) return toggleChk(files.find(f => f.path === pane.path), sg.dataset.key);
   const qb = e.target.closest('.qb');
@@ -119,6 +119,9 @@ async function openFile(pane, path, { page, term, linkTo } = {}) {
     btn('+', 'Vergrößern', () => zoom(1.2), zg);
     btn(`✎ <span class="annc">${annCount(f)}</span>`, 'Markierungen und Notizen ein-/ausblenden', () => showSide(pane, 'marks'));
     btn('✦', 'Zusammenfassung von Claude ein-/ausblenden', () => showSide(pane, 'sump'));
+    btn('', '', () => toggleRead(f));
+    Object.assign(pt.lastChild, { className: 'readbtn' }).dataset.path = path;
+    paintReadBtn(pt.lastChild, f);
     btn('▶ Lesemodus', 'Geführt lesen: Zusammenfassung → Abstract → Fazit → ganzes Paper', () => readMode(pane));
     btn('↗', 'Im Browser-Viewer öffnen (neuer Tab)', async () => {
       if (!urls.has(path)) urls.set(path, URL.createObjectURL(await f.handle.getFile()));

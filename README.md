@@ -17,6 +17,7 @@ Reine statische Seite ohne Build-Schritt. Die Skripte sind normale `<script defe
 | `js/pdf.js` | PDF-Ansicht (pdf.js), Markierungen und Notizen im PDF, Markdown-Export |
 | `js/quotes.js` | Zitat-Prüfung: Volltextsuche, Auto-Prüfung mit Markern, Hervorheben im PDF |
 | `js/checklist.js` | §-Zeichen vor Zitaten, Zitat-Checkliste als Spalte |
+| `js/leseliste.js` | Paper als fertig abhaken, Leseliste importieren und als Spalte führen |
 | `js/claude.js` | Zusammenfassung über die Claude API, geführter Lesemodus |
 | `js/focus.js` | Fokusmodus: Dauer, Intervalle, Programm-Sperre über den Helfer |
 | `js/spotify.js` | Spotify-Anmeldung, Playlist-Auswahl, Abspielen, Mini-Player |
@@ -28,7 +29,7 @@ Eine neue Datei kommt vor `js/main.js` in die Liste am Ende von `index.html`. Na
 
 ## Daten
 
-- Ordner werden nur gelesen; Markierungen und Zusammenfassungen liegen in `.paper-reader-markierungen.json` und `.paper-reader-zusammenfassungen.json` im jeweiligen Ordner.
+- Ordner werden nur gelesen; Markierungen und Zusammenfassungen liegen in `.paper-reader-markierungen.json` und `.paper-reader-zusammenfassungen.json` im jeweiligen Ordner, Fertig-Häkchen in `.paper-reader-gelesen.json`, die Leseliste in `.paper-reader-leseliste.json` (linker Ordner) und im Browser.
 - API-Key, Spotify-Anmeldung und Einstellungen bleiben im `localStorage` des Browsers.
 
 ## Lokal starten

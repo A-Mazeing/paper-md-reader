@@ -79,7 +79,7 @@ async function useDir(slot, dir) {
     if (f.type === 'md') f.text = await (await f.handle.getFile()).text();
   }
   out.sort((a, b) => a.rel.localeCompare(b.rel, 'de'));
-  roots[slot] = { name: dir.name, handle: dir, files: out, ann: await loadStore(dir, 'ann'), sum: await loadStore(dir, 'sum'), chk: await loadStore(dir, 'chk') };
+  roots[slot] = { name: dir.name, handle: dir, files: out, ann: await loadStore(dir, 'ann'), sum: await loadStore(dir, 'sum'), chk: await loadStore(dir, 'chk'), done: await loadStore(dir, 'done') };
   rebuild();
   const n = t => out.filter(f => f.type === t).length;
   toast(`✓ „${esc(dir.name)}“ ${slot ? 'rechts' : 'links'} geöffnet: ${n('md')} Notizen, ${n('pdf')} PDFs${out.some(f => f.rel.includes('/')) ? ' (mit Unterordnern)' : ''}.`);
@@ -102,6 +102,8 @@ function rebuild() {
   renderList();
   recheckNotes();
   refreshChecklists();
+  resetMatches();
+  loadPlan();
   indexPdfs();
 }
 // Ordner übernehmen (aus dem Dialog oder per Ziehen aus dem Explorer) und für ↻ merken
@@ -183,6 +185,8 @@ async function indexPdfs() {
     if (i % 5 === 4 || i === todo.length - 1) renderList();
   }
   $('info').textContent = summary;
+  resetMatches(); // Titel und Text der PDFs sind jetzt da
+  refreshRead();
   setTimeout(() => $('progress').style.width = 0, 600);
 }
 
@@ -209,7 +213,7 @@ function renderList() {
   const sorted = sortBy === 'cited' ? [...files].sort((a, b) => citeN(b) - citeN(a))
     : sortBy === 'az' ? [...files].sort((a, b) => label(a).localeCompare(label(b), 'de')) : files;
   for (const f of sorted) {
-    if (filter === 'un' ? f.type !== 'pdf' || f.refs.length : filter !== 'all' && f.type !== filter) continue;
+    if (filter === 'un' ? f.type !== 'pdf' || f.refs.length : filter === 'done' ? f.type !== 'pdf' || !isRead(f) : filter !== 'all' && f.type !== filter) continue;
     // Notizen werden im Volltext durchsucht, PDFs über Titel, Autor und die ersten 2 Seiten
     const hay = f.hay ??= norm([f.rel, f.text, f.meta?.title, f.meta?.author, f.meta?.text, ...(roots[f.root].ann[f.rel] || []).map(a => a.text + ' ' + a.note), sumOf(f)?.title, sumOf(f)?.summary].join(' '));
     if (!terms.every(t => hay.includes(t))) continue;
@@ -223,11 +227,13 @@ function renderList() {
     const sub = [author, f.rel].filter(Boolean).join(' · ');
     const refs = f.type !== 'pdf' ? (f.cites ? `<span class="refs" title="PDF-Belege (Links auf PDFs) in dieser Notiz">❝ ${f.cites} Beleg${f.cites > 1 ? 'e' : ''}</span>` : '')
       : f.refs.length ? `<span class="refs" title="${f.refs.length}× aus ${noteCount(f)} Notiz${noteCount(f) > 1 ? 'en' : ''} verlinkt">↩ ${f.refs.length}× · ${noteCount(f)} Notiz${noteCount(f) > 1 ? 'en' : ''}</span>` : '<span class="refs no">nicht zitiert</span>';
-    html[f.root + f.type] = (html[f.root + f.type] || '') + `<div class="item${open.has(f.path) ? ' open' : ''}" draggable="true" data-path="${esc(f.path)}" title="${esc(roots[f.root].name + '/' + f.rel)}"><span class="badge ${f.type}">${f.type.toUpperCase()}</span><div>`
+    html[f.root + f.type] = (html[f.root + f.type] || '') + `<div class="item${open.has(f.path) ? ' open' : ''}${f.type === 'pdf' && isRead(f) ? ' read' : ''}" draggable="true" data-path="${esc(f.path)}" title="${esc(roots[f.root].name + '/' + f.rel)}"><span class="badge ${f.type}">${f.type.toUpperCase()}</span><div>`
       + `<div class="t">${hl(label(f), raw)}</div><div class="f">${refs}${annCount(f) ? ` <span class="refs" title="Markierungen und Notizen in diesem PDF">✎ ${annCount(f)}</span>` : ''}${sumOf(f) ? ' <span class="refs" title="Zusammenfassung vorhanden">✦</span>' : ''} ${esc(sub)}</div>`
-      + (snip ? `<div class="s">${hl(snip, raw)}</div>` : '') + '</div></div>';
+      + (snip ? `<div class="s">${hl(snip, raw)}</div>` : '') + '</div>'
+      + (f.type === 'pdf' ? `<button class="tick" title="${isRead(f) ? 'Fertig gelesen – Klick: zurücknehmen' : 'Als fertig gelesen abhaken'}">${isRead(f) ? '✓' : '○'}</button>` : '') + '</div>';
   }
-  const shown = t => filter === 'all' || filter === t || (filter === 'un' && t === 'pdf');
+  const shown = t => filter === 'all' || filter === t || ((filter === 'un' || filter === 'done') && t === 'pdf');
+  $('c-done').textContent = files.filter(f => f.type === 'pdf' && isRead(f)).length;
   let out = '';
   const cnt = k => (html[k]?.match(/class="item/g) || []).length;
   roots.forEach((r, i) => {
@@ -259,6 +265,7 @@ $('chips').onclick = e => {
 $('list').onclick = e => {
   const it = e.target.closest('.item'); if (!it) return;
   const f = files.find(x => x.path === it.dataset.path);
+  if (e.target.closest('.tick')) return toggleRead(f);
   const pane = !(roots[0] && roots[1]) ? active : f.root === 0 ? panes[0] : panes.at(-1);
   setActive(pane);
   openFile(pane, f.path, { term: $('q').value.trim().split(/\s+/)[0] });

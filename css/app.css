@@ -276,3 +276,17 @@ body.dragdir #dirhint { display: block; position: fixed; left: 50%; top: 70px; t
 .qb.page, .qb.part { color: #b07800; background: rgba(230,170,20,.2); }
 .qb.miss { color: var(--pdf); background: color-mix(in srgb, var(--pdf) 13%, transparent); }
 .pt .qpill.okp { color: #2f9e44; } .pt .qpill.warn { color: #b07800; border-color: rgba(230,170,20,.6); }
+/* Fertig gelesen und Leseliste */
+.item > .tick { margin-left: auto; align-self: flex-start; flex: none; padding: 0; width: 24px; height: 24px; justify-content: center; border-radius: 50%; color: var(--muted); }
+.item.read > div { opacity: .6; }
+.item.read > .tick, .pt button.readbtn.on { background: #2f9e44; border-color: #2f9e44; color: #fff; }
+.chk h3 { margin: 16px 4px 0; font-size: 14px; } .chk h3 small { font-weight: 500; color: var(--muted); }
+.ci.next { background: var(--accent-soft); }
+.ci .nx { display: block; font-size: 11px; font-weight: 700; color: var(--accent); }
+.ci .nr { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ci .ct:not(.go) { cursor: default; }
+.ci small a { color: var(--accent); }
+.ci .asg { max-width: 160px; font: inherit; font-size: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 7px; }
+.imp { margin: 12px 14px; padding: 12px; border: 2px dashed var(--line); border-radius: 10px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.imp p { margin: 0; }
+.imp textarea { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--soft); color: var(--text); resize: none; }
